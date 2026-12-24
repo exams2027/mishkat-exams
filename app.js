@@ -18,7 +18,7 @@ const ST = [
 ];
 const SEC = {
   mid: { name: 'المتوسط', grades: ['الأول المتوسط', 'الثاني المتوسط', 'الثالث المتوسط'], subjects: ['القرآن الكريم والدراسات الإسلامية', 'لغتي الخالدة', 'الرياضيات', 'العلوم', 'الدراسات الاجتماعية', 'اللغة الإنجليزية', 'المهارات الرقمية'] },
-  sec: { name: 'الثانوي', grades: ['الأول الثانوي', 'الثاني الثانوي', 'الثالث الثانوي'], subjects: ['القرآن الكريم وتفسيره', 'الرياضيات', 'الكفايات اللغوية', 'اللغة الإنجليزية', 'الفيزياء', 'الكيمياء', 'الأحياء', 'التقنية الرقمية'] }
+  sec: { name: 'الثانوي', grades: ['الأول الثانوي', 'الثاني الثانوي'], subjects: ['القرآن الكريم وتفسيره', 'الرياضيات', 'الكفايات اللغوية', 'اللغة الإنجليزية', 'الفيزياء', 'الكيمياء', 'الأحياء', 'التقنية الرقمية'] }
 };
 const TABS = [['wheel', 'لوحة المتابعة'], ['tracks', 'تفاصيل المواد'], ['dates', 'جدول الاختبارات'], ['assign', 'التكاليف والإقرارات'], ['halls', 'اللجان وفرق العمل'], ['files', 'ملفات الكنترول'], ['log', 'سجل الحركة']];
 const ROLES = { admin: 'مدير المنصة', editor: 'يعتمد الخطوات', viewer: 'مشاهدة فقط' };
@@ -224,10 +224,10 @@ function files() {
     <div class="cats">${cats.map(c => { const g = l.filter(f => f.c === c); return `<section class="cat"><h3>${h(c)}<small>${g.length}</small></h3><ul>${g.map(fileRow).join('')}</ul></section>`; }).join('')}</div><p class="quiet" id="nofind" hidden>لا يوجد ملف بهذا الاسم.</p>`;
 }
 function halls() {
-  const l = S.lib['halls' + V.sec] || [], t = S.lib['team' + V.sec] || [], sum = i => l.reduce((a, x) => a + x.c[i], 0), teams = [...new Set(t.map(x => x.t))];
+  const l = S.lib['halls' + V.sec] || [], t = S.lib['team' + V.sec] || [], cols = SEC[V.sec].grades, tot = c => cols.reduce((a, _, i) => a + (c[i] || 0), 0), sum = i => l.reduce((a, x) => a + (x.c[i] || 0), 0), all = l.reduce((a, x) => a + tot(x.c), 0), teams = [...new Set(t.map(x => x.t))];
   const btn = (k, x) => isAdmin() ? `<button class="btn line" data-a="lib" data-k="${k}">${x}</button>` : '';
   return `<div class="sheethead"><h2>فرق العمل</h2>${btn('team' + V.sec, 'تعديل الفرق')}</div>${teams.length ? `<div class="teams asg">${teams.map(n => { const m = t.filter(x => x.t === n); return `<section><h3>${h(n)}</h3><ul>${m.map(x => `<li><b>${h(x.n)}</b><small>${h(x.r)}${x.w ? `، ${h(x.w)}` : ''}</small></li>`).join('')}</ul>${scanBtn((m.find(x => x.p) || {}).p, 'عرض قرار التشكيل')}</section>`; }).join('')}</div>` : '<p class="quiet">لم تُضف فرق العمل بعد.</p>'}
-  <div class="sheethead gap"><h2>لجان الاختبار${l.length ? `<small>${count(l.length, 'لجنة واحدة', 'لجنتان', 'لجان', 'لجنة')}، ${sum(0) + sum(1) + sum(2)} طالبًا</small>` : ''}</h2>${btn('halls' + V.sec, 'تعديل اللجان')}</div>${l.length ? `<div class="scroll"><table><thead><tr><th>اللجنة</th><th>المقر</th><th>الأول</th><th>الثاني</th><th>الثالث</th><th>المجموع</th></tr></thead><tbody>${l.map(x => `<tr><th>${h(x.no)}</th><td>${h(x.place)}</td>${x.c.map(c => `<td>${h(c)}</td>`).join('')}<td><b>${x.c[0] + x.c[1] + x.c[2]}</b></td></tr>`).join('')}</tbody><tfoot><tr><th>المجموع</th><td></td><td>${sum(0)}</td><td>${sum(1)}</td><td>${sum(2)}</td><td>${sum(0) + sum(1) + sum(2)}</td></tr></tfoot></table></div>` : '<p class="quiet">لم تُضف اللجان بعد.</p>'}`;
+  <div class="sheethead gap"><h2>لجان الاختبار${l.length ? `<small>${count(l.length, 'لجنة واحدة', 'لجنتان', 'لجان', 'لجنة')}، ${all} طالبًا</small>` : ''}</h2>${btn('halls' + V.sec, 'تعديل اللجان')}</div>${l.length ? `<div class="scroll"><table><thead><tr><th>اللجنة</th><th>المقر</th>${cols.map(g => `<th>${g.split(' ')[0]}</th>`).join('')}<th>المجموع</th></tr></thead><tbody>${l.map(x => `<tr><th>${h(x.no)}</th><td>${h(x.place)}</td>${cols.map((_, i) => `<td>${h(x.c[i] || 0)}</td>`).join('')}<td><b>${tot(x.c)}</b></td></tr>`).join('')}</tbody><tfoot><tr><th>المجموع</th><td></td>${cols.map((_, i) => `<td>${sum(i)}</td>`).join('')}<td>${all}</td></tr></tfoot></table></div>` : '<p class="quiet">لم تُضف اللجان بعد.</p>'}`;
 }
 /* تكاليف المعلمين: القائمة في قاعدة البيانات، وصورة كل تكليف في مستند مستقل لا يفتحه إلا أعضاء المنصة */
 const plain = x => x.replace(/\s*\(.*\)\s*/g, '').trim();
@@ -262,7 +262,7 @@ const shrink = async file => {
 const LIBS = {
   files: { t: 'ملفات الكنترول', d: 'اسم الملف | الرابط | التصنيف | رقم الخطوة (اختياري، مثل 7,8) | متوسط أو ثانوي أو الكل', out: f => [f.n, f.u, f.c, f.s.join(','), KN[f.k]], in: c => { const s = (c[3] || '').split(/[,،]/).map(Number).filter(Boolean), k = Object.keys(KN).find(x => KN[x] === (c[4] || 'الكل')); return c[0] && okUrl(c[1] || '') && k && s.every(n => n >= 1 && n <= 14) ? { n: c[0], u: c[1], c: c[2] || 'النماذج', s, k } : null; } },
   assign: { t: 'تكاليف المعلمين', d: 'المعلم | المادة | الصف | رقم صورة التكليف (اختياري)', out: a => [a.t, a.m, a.g, a.p || ''], in: c => c[0] && c[1] && secOf(c[2]) && /^\d{0,3}$/.test(c[3] || '') ? { t: c[0], m: c[1], g: c[2], p: +(c[3] || 0) } : null },
-  halls: { t: 'لجان الاختبار', d: 'رقم اللجنة | المقر | عدد الأول | عدد الثاني | عدد الثالث', out: x => [x.no, x.place, ...x.c], in: c => { const n = [2, 3, 4].map(i => Number(c[i] || 0)); return c[0] && n.every(v => Number.isInteger(v) && v >= 0) ? { no: c[0], place: c[1] || '', c: n } : null; } },
+  halls: { t: 'لجان الاختبار', d: 'رقم اللجنة | المقر | عدد الأول | عدد الثاني | عدد الثالث (للمتوسط)', out: x => [x.no, x.place, ...x.c], in: c => { const n = [2, 3, 4].map(i => Number(c[i] || 0)); return c[0] && n.every(v => Number.isInteger(v) && v >= 0) ? { no: c[0], place: c[1] || '', c: n } : null; } },
   decl: { t: 'إقرارات إنهاء المنهج', d: 'المعلم | المادة | الصف | الفصول (اختياري) | رقم صورة الإقرار (اختياري) | ملاحظة (اختيارية)', out: a => [a.t, a.m, a.g, a.c, a.p || '', a.x], in: c => c[0] && c[1] && secOf(c[2]) && /^\d{0,3}$/.test(c[4] || '') ? { t: c[0], m: c[1], g: c[2], c: c[3] || '', p: +(c[4] || 0), x: c[5] || '' } : null },
   team: { t: 'فرق العمل', d: 'اسم اللجنة | الاسم | الصفة | المهمة (اختياري) | رقم صورة القرار (اختياري)', out: x => [x.t, x.n, x.r, x.w || '', x.p || ''], in: c => c[0] && c[1] && /^\d{0,3}$/.test(c[4] || '') ? { t: c[0], n: c[1], r: c[2] || 'عضو', w: c[3] || '', p: +(c[4] || 0) } : null }
 };
