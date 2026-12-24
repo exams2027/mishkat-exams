@@ -20,7 +20,7 @@ const SEC = {
   mid: { name: 'المتوسط', grades: ['الأول المتوسط', 'الثاني المتوسط', 'الثالث المتوسط'], subjects: ['القرآن الكريم والدراسات الإسلامية', 'لغتي الخالدة', 'الرياضيات', 'العلوم', 'الدراسات الاجتماعية', 'اللغة الإنجليزية', 'المهارات الرقمية'] },
   sec: { name: 'الثانوي', grades: ['الأول الثانوي', 'الثاني الثانوي', 'الثالث الثانوي'], subjects: ['القرآن الكريم وتفسيره', 'الرياضيات', 'الكفايات اللغوية', 'اللغة الإنجليزية', 'الفيزياء', 'الكيمياء', 'الأحياء', 'التقنية الرقمية'] }
 };
-const TABS = [['wheel', 'لوحة المتابعة'], ['tracks', 'تفاصيل المواد'], ['dates', 'جدول الاختبارات'], ['halls', 'اللجان وفرق العمل'], ['files', 'ملفات الكنترول'], ['log', 'سجل الحركة']];
+const TABS = [['wheel', 'لوحة المتابعة'], ['tracks', 'تفاصيل المواد'], ['dates', 'جدول الاختبارات'], ['assign', 'تكاليف المعلمين'], ['halls', 'اللجان وفرق العمل'], ['files', 'ملفات الكنترول'], ['log', 'سجل الحركة']];
 const ROLES = { admin: 'مدير المنصة', editor: 'يعتمد الخطوات', viewer: 'مشاهدة فقط' };
 const PREVIEW = !!window.PREVIEW;
 
@@ -127,7 +127,7 @@ function section() {
   const sec = V.sec, all = examsOf(sec), list = all.filter(e => !V.grade || e.grade === V.grade);
   const late = list.filter(isLate).length, steps = list.reduce((a, e) => a + doneCount(e), 0);
   const other = sec === 'mid' ? 'sec' : 'mid';
-  const body = V.tab === 'files' || V.tab === 'halls' ? `<main class="sheet">${{ files, halls }[V.tab]()}</main>` : !all.length ? empty() : V.tab === 'wheel' || V.show ? '' : `<main class="sheet">${{ tracks, dates, log: logView }[V.tab](list)}</main>`;
+  const body = ['files', 'halls', 'assign'].includes(V.tab) ? `<main class="sheet">${{ files, halls, assign }[V.tab]()}</main>` : !all.length ? empty() : V.tab === 'wheel' || V.show ? '' : `<main class="sheet">${{ tracks, dates, log: logView }[V.tab](list)}</main>`;
   return `${demoBar()}<header class="bar"><button class="brand" data-a="home" aria-label="الشاشة الرئيسة"><img src="assets/logo.png?v=4" alt=""><span>${h(S.settings.school)}</span></button>
     <div class="swap" role="group" aria-label="القسم"><button aria-pressed="${sec === 'mid'}" data-a="go" data-sec="mid">المتوسط</button><button aria-pressed="${sec === 'sec'}" data-a="go" data-sec="sec">الثانوي</button></div>${tools()}</header>
   <section class="field"><div class="fieldtop"><div><h1>${V.show ? `اختبارات القسم ${SEC[sec].name}` : `القسم ${SEC[sec].name}`}</h1>
@@ -229,9 +229,32 @@ function halls() {
   return `<div class="sheethead"><h2>فرق العمل</h2>${btn('team' + V.sec, 'تعديل الفرق')}</div>${teams.length ? `<div class="teams">${teams.map(n => `<section><h3>${h(n)}</h3><ul>${t.filter(x => x.t === n).map(x => `<li><b>${h(x.n)}</b><small>${h(x.r)}</small></li>`).join('')}</ul></section>`).join('')}</div>` : '<p class="quiet">لم تُضف فرق العمل بعد.</p>'}
   <div class="sheethead gap"><h2>لجان الاختبار${l.length ? `<small>${count(l.length, 'لجنة واحدة', 'لجنتان', 'لجان', 'لجنة')}، ${sum(0) + sum(1) + sum(2)} طالبًا</small>` : ''}</h2>${btn('halls' + V.sec, 'تعديل اللجان')}</div>${l.length ? `<div class="scroll"><table><thead><tr><th>اللجنة</th><th>المقر</th><th>الأول</th><th>الثاني</th><th>الثالث</th><th>المجموع</th></tr></thead><tbody>${l.map(x => `<tr><th>${h(x.no)}</th><td>${h(x.place)}</td>${x.c.map(c => `<td>${h(c)}</td>`).join('')}<td><b>${x.c[0] + x.c[1] + x.c[2]}</b></td></tr>`).join('')}</tbody><tfoot><tr><th>المجموع</th><td></td><td>${sum(0)}</td><td>${sum(1)}</td><td>${sum(2)}</td><td>${sum(0) + sum(1) + sum(2)}</td></tr></tfoot></table></div>` : '<p class="quiet">لم تُضف اللجان بعد.</p>'}`;
 }
+/* تكاليف المعلمين: القائمة في قاعدة البيانات، وصورة كل تكليف في مستند مستقل لا يفتحه إلا أعضاء المنصة */
+const plain = x => x.replace(/\s*\(.*\)\s*/g, '').trim();
+const secOf = g => Object.keys(SEC).find(k => SEC[k].grades.includes(g));
+const asgOf = e => (S.lib.assign || []).find(a => a.g === e.grade && a.m === plain(e.subject));
+const SCAN = {};
+function assign() {
+  const all = S.lib.assign || [], l = all.filter(a => secOf(a.g) === V.sec && (!V.grade || a.g === V.grade)), names = [...new Set(l.map(a => a.t))];
+  const edit = isAdmin() ? '<button class="btn line" data-a="lib" data-k="assign">تعديل التكاليف</button>' : '';
+  if (!l.length) return `<div class="sheethead"><h2>تكاليف المعلمين</h2>${edit}</div><p class="quiet">لم تُضف تكاليف بعد.</p>`;
+  return `<div class="sheethead"><h2>تكاليف المعلمين بوضع الأسئلة<small>${count(names.length, 'معلم واحد', 'معلمان', 'معلمين', 'معلمًا')} في القسم ${SEC[V.sec].name}. اضغط «عرض التكليف» لفتح ورقته.</small></h2>${edit}</div>
+  <div class="teams asg">${names.map(n => { const g = l.filter(a => a.t === n), x = g.find(a => a.p); return `<section><h3>${h(n)}</h3><ul>${g.map(a => `<li><b>${h(a.m)}</b><small>${h(a.g)}</small></li>`).join('')}</ul>${x ? `<button class="mini line" data-a="scan" data-p="${x.p}">عرض التكليف</button>` : ''}</section>`; }).join('')}</div>`;
+}
+async function loadScan(p) {
+  try { SCAN[p] = await store.getScan(p) || 'none'; } catch (e) { console.error(e); SCAN[p] = 'none'; }
+  if (V.dlg && V.dlg.k === 'scan' && V.dlg.p === p) { $('#dlg').dataset.k = ''; openDlg(); }
+}
+const shrink = async file => {
+  const b = await createImageBitmap(file), k = Math.min(1, 1300 / b.width), c = document.createElement('canvas');
+  c.width = b.width * k; c.height = b.height * k; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, 0, 0, c.width, c.height);
+  let q = .72, u; do { u = c.toDataURL('image/jpeg', q); q -= .1; } while (u.length > 9e5 && q > .2);
+  return u;
+};
 /* تحرير القوائم كنص: سطر لكل عنصر والأعمدة يفصلها | أو Tab */
 const LIBS = {
   files: { t: 'ملفات الكنترول', d: 'اسم الملف | الرابط | التصنيف | رقم الخطوة (اختياري، مثل 7,8) | متوسط أو ثانوي أو الكل', out: f => [f.n, f.u, f.c, f.s.join(','), KN[f.k]], in: c => { const s = (c[3] || '').split(/[,،]/).map(Number).filter(Boolean), k = Object.keys(KN).find(x => KN[x] === (c[4] || 'الكل')); return c[0] && okUrl(c[1] || '') && k && s.every(n => n >= 1 && n <= 14) ? { n: c[0], u: c[1], c: c[2] || 'النماذج', s, k } : null; } },
+  assign: { t: 'تكاليف المعلمين', d: 'المعلم | المادة | الصف | رقم صورة التكليف (اختياري)', out: a => [a.t, a.m, a.g, a.p || ''], in: c => c[0] && c[1] && secOf(c[2]) && /^\d{0,3}$/.test(c[3] || '') ? { t: c[0], m: c[1], g: c[2], p: +(c[3] || 0) } : null },
   halls: { t: 'لجان الاختبار', d: 'رقم اللجنة | المقر | عدد الأول | عدد الثاني | عدد الثالث', out: x => [x.no, x.place, ...x.c], in: c => { const n = [2, 3, 4].map(i => Number(c[i] || 0)); return c[0] && n.every(v => Number.isInteger(v) && v >= 0) ? { no: c[0], place: c[1] || '', c: n } : null; } },
   team: { t: 'فرق العمل', d: 'اسم اللجنة | الاسم | الصفة', out: x => [x.t, x.n, x.r], in: c => c[0] && c[1] ? { t: c[0], n: c[1], r: c[2] || 'عضو' } : null }
 };
@@ -239,6 +262,11 @@ const libOf = k => LIBS[k.replace(/(mid|sec)$/, '')];
 
 /* ---------- النوافذ ---------- */
 const D = {
+  scan({ p }) {
+    const a = (S.lib.assign || []).filter(x => x.p === p), u = SCAN[p];
+    if (!u) loadScan(p);
+    return `<h2>تكليف ${h(a[0] ? a[0].t : '')}</h2><p>${a.map(x => `${h(x.m)}، ${h(x.g)}`).join('<br>')}</p>${!u ? '<p class="quiet">جارٍ فتح التكليف…</p>' : u === 'none' ? '<p class="err">لم تُرفع صورة هذا التكليف بعد.</p>' : `<div class="acts"><a class="btn line" href="${h(u)}" download="${h(`تكليف ${a[0] ? a[0].t : p}`)}.jpg">تنزيل</a></div><img class="scan" src="${h(u)}" alt="ورقة التكليف">`}`;
+  },
   station({ n }) {
     const l = examsOf(V.sec).filter(e => (!V.grade || e.grade === V.grade) && doneCount(e) === n - 1).sort(byDate);
     return `<header style="--c:${col(n)}"><i>${n}</i><div><h2>${ST[n - 1][0]}</h2><p>${ST[n - 1][1]}</p></div></header><h3>${l.length ? `تنتظر هنا ${nExams(l.length)}` : 'لا مادة تنتظر هذه المحطة'}</h3><ul class="rows">${l.map(e => `<li><button class="rowmain" data-a="exam" data-id="${h(e.id)}"><span><b>${h(e.subject)}</b><small>${place(e)}</small></span></button><span class="due ${isLate(e) ? 'late' : ''}">${dueText(e)}</span>${canEdit(e.section) ? `<button class="mini" data-a="ok" data-id="${h(e.id)}" data-n="${n}">اعتماد</button>` : ''}</li>`).join('')}</ul>`;
@@ -249,6 +277,7 @@ const D = {
     return `<header style="--c:${n < 14 ? col(n + 1) : col(14)}"><i>${n < 14 ? n + 1 : 14}</i><div><h2>${h(e.subject)}</h2><p>${place(e)}${e.teacher ? `، ${h(e.teacher)}` : ''}${e.date ? `<br>${wday(e.date)} ${hij(e.date)}، ${greg(e.date)}${e.time ? `، <bdi dir="ltr">${h(e.time)}</bdi>` : ''}` : ''}</p></div></header>
     ${n === 14 ? '<p class="done">اكتمل سير هذه المادة وأُغلقت درجاتها في نور.</p>' : `<div class="next"><p>الخطوة التالية${isLate(e) ? ` <span class="late">${dueText(e)}</span>` : ''}</p><strong>${ST[n][1]}</strong>${ed ? `<label>ملاحظة (اختيارية)<input id="f-note" maxlength="200" autocomplete="off"></label><button class="btn" data-a="ok" data-id="${h(id)}" data-n="${n + 1}" data-note="1">اعتماد «${ST[n][0]}»</button>` : ''}</div>`}
     ${n < 14 ? (l => l.length ? `<h3>ملفات هذه الخطوة</h3><ul class="dfiles">${l.map(fileRow).join('')}</ul>` : '')(filesOf(e.section).filter(f => f.s.includes(n + 1))) : ''}
+    ${(a => a && a.p ? `<p><button class="btn line" data-a="scan" data-p="${a.p}">عرض تكليف المعلم</button></p>` : '')(asgOf(e))}
     <ol class="steps">${ST.map((s, i) => { const st = e.steps && e.steps[i + 1]; return `<li class="${i < n ? 'on' : ''}" style="--c:${s[2]}"><i>${i + 1}</i><span>${s[1]}${i < n && st ? `<small>${h(st.by)}، ${stamp(st.at)}${st.note ? `<br>${h(st.note)}` : ''}</small>` : ''}</span>${ed && i === n - 1 ? `<button class="mini line" data-a="undo" data-id="${h(id)}" data-n="${i + 1}">تراجع</button>` : ed && i > n ? `<button class="mini line" data-a="ok" data-id="${h(id)}" data-n="${i + 1}">اعتماد حتى هنا</button>` : ''}</li>`; }).join('')}</ol>
     ${isAdmin() ? `<div class="acts">${ask ? `<span>حذف المادة وكل خطواتها نهائيًا؟</span><button class="btn bad" data-a="del" data-id="${h(id)}">حذف نهائي</button><button class="btn line" data-a="exam" data-id="${h(id)}">إبقاء المادة</button>` : `<button class="btn line" data-a="edit" data-id="${h(id)}">تعديل البيانات</button><button class="btn line" data-a="askdel" data-id="${h(id)}">حذف المادة</button>`}</div>` : ''}`;
   },
@@ -272,7 +301,7 @@ const D = {
   },
   lib({ key }) {
     const L = libOf(key), sec = key.slice(-3);
-    return `<h2>تعديل ${L.t}${SEC[sec] ? ` للقسم ${SEC[sec].name}` : ''}</h2><p>سطر لكل عنصر بهذا الترتيب:</p><p class="small">${L.d}</p><form data-f="lib" data-k="${h(key)}"><label>استيراد من ملف نصي (اختياري)<input type="file" id="f-libfile" accept=".txt,.csv,.tsv"></label><label>القائمة<textarea name="rows" id="f-lib" rows="14">${h((S.lib[key] || []).map(x => L.out(x).join(' | ')).join('\n'))}</textarea></label><p class="err" id="liberr"></p><button class="btn">حفظ القائمة</button></form>`;
+    return `<h2>تعديل ${L.t}${SEC[sec] ? ` للقسم ${SEC[sec].name}` : ''}</h2><p>سطر لكل عنصر بهذا الترتيب:</p><p class="small">${L.d}</p><form data-f="lib" data-k="${h(key)}"><label>استيراد من ملف نصي (اختياري)<input type="file" id="f-libfile" accept=".txt,.csv,.tsv"></label><label>القائمة<textarea name="rows" id="f-lib" rows="14">${h((S.lib[key] || []).map(x => L.out(x).join(' | ')).join('\n'))}</textarea></label>${key === 'assign' ? '<label>صور التكاليف (اختياري)، واسم كل صورة رقمها مثل 01.jpg<input type="file" id="f-scans" accept="image/*" multiple></label><p class="small">عند الحفظ يُكتب اسم المعلم في المادة المطابقة إن كان فارغًا.</p>' : ''}<p class="err" id="liberr"></p><button class="btn">حفظ القائمة</button></form>`;
   },
   admin() {
     const s = S.settings;
@@ -324,7 +353,7 @@ const ACT = {
   jump: d => { nav(d.sec, d.t); scrollTo(0, 0); },
   startbulk: d => { nav(d.sec); dlg({ k: 'bulk' }); },
   station: d => dlg({ k: 'station', n: +d.n }), exam: d => dlg({ k: 'exam', id: d.id }), askdel: d => dlg({ k: 'exam', id: d.id, ask: 1 }),
-  edit: d => dlg({ k: 'edit', id: d.id }), new: () => dlg({ k: 'edit' }), bulk: () => dlg({ k: 'bulk' }), admin: () => dlg({ k: 'admin' }), lib: d => dlg({ k: 'lib', key: d.k }), close: closeDlg,
+  edit: d => dlg({ k: 'edit', id: d.id }), new: () => dlg({ k: 'edit' }), bulk: () => dlg({ k: 'bulk' }), admin: () => dlg({ k: 'admin' }), lib: d => dlg({ k: 'lib', key: d.k }), close: closeDlg, scan: d => dlg({ k: 'scan', p: +d.p }),
   ok: d => { const e = S.exams.find(x => x.id === d.id), n = +d.n, note = d.note ? $('#f-note').value.trim() : ''; if (d.note) $('#f-note').value = ''; return run(() => store.setSteps(d.id, doneCount(e) + 1, n, true, note), n === 14 ? `اكتمل سير مادة ${e.subject}` : `اعتُمدت «${ST[n - 1][0]}» لمادة ${e.subject}`); },
   undo: d => run(() => store.setSteps(d.id, +d.n, +d.n, false, ''), 'تم التراجع عن الخطوة'),
   del: d => run(() => store.removeExam(d.id), 'حُذفت المادة').then(ok => ok && closeDlg()),
@@ -355,7 +384,8 @@ document.addEventListener('submit', async ev => {
   } else if (k === 'lib') {
     const key = f.dataset.k, L = libOf(key), lines = v.rows.split(/\r?\n/).filter(x => x.trim()), out = lines.map(x => L.in(x.split(/\t|\|/).map(c => c.trim()))), bad = out.findIndex(x => !x);
     if (bad >= 0) { $('#liberr').textContent = `السطر ${bad + 1} غير مكتمل: «${lines[bad].slice(0, 70)}»`; return; }
-    if (await run(() => store.saveLib({ [key]: out }), 'حُفظت القائمة')) closeDlg();
+    const fill = key !== 'assign' ? [] : S.exams.filter(e => !e.teacher).map(e => ({ id: e.id, teacher: (out.find(a => a.g === e.grade && a.m === plain(e.subject)) || {}).t })).filter(e => e.teacher);
+    if (await run(async () => { await store.saveLib({ [key]: out }); if (fill.length) await store.saveExams(fill); }, fill.length ? `حُفظت القائمة وكُتب اسم المعلم في ${nExams(fill.length)}` : 'حُفظت القائمة')) closeDlg();
   } else if (k === 'member') {
     if (await run(() => store.saveMember({ ...v, email: v.email.trim().toLowerCase() }), 'أُضيف العضو')) setTimeout(() => { $('#dlg').dataset.k = ''; dlg({ k: 'admin' }); }, 300);
   } else if (k === 'settings') {
@@ -363,7 +393,14 @@ document.addEventListener('submit', async ev => {
     if (await run(() => store.saveSettings({ school, director, term, year, offsets: ST.map((_, i) => +v['o' + i]) }), 'حُفظت البيانات')) closeDlg();
   }
 });
-document.addEventListener('change', async e => { if (e.target.id === 'f-libfile' && e.target.files[0]) $('#f-lib').value = (await e.target.files[0].text()).trim(); });
+document.addEventListener('change', async e => {
+  if (e.target.id === 'f-scans') {
+    const fs = [...e.target.files], bad = fs.filter(f => !parseInt(f.name, 10));
+    if (bad.length) { $('#liberr').textContent = `سمِّ الصورة برقمها: «${bad[0].name}»`; return; }
+    await run(async () => { for (const f of fs) { const p = parseInt(f.name, 10); const u = await shrink(f); await store.saveScan(p, u); SCAN[p] = u; } }, `رُفعت الصور: ${fs.length}`);
+    return;
+  }
+  if (e.target.id === 'f-libfile' && e.target.files[0]) $('#f-lib').value = (await e.target.files[0].text()).trim(); });
 document.addEventListener('input', e => {
   if (e.target.id !== 'find') return;
   const norm = s => s.replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي'), q = norm(e.target.value.trim()); let any = false;

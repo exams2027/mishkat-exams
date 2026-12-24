@@ -102,3 +102,8 @@ form{display:grid;gap:14px;margin-top:14px}.grid{grid-template-columns:1fr 1fr}.
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media print{@page{size:A4 landscape;margin:10mm}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}.bar,.field,.demo,.foot,.acts,dialog,#toast{display:none!important}.sheet{padding:0}.printhead,.sign{display:block}.printhead{font-weight:700;margin:4px 0}.grade{margin-top:8px}.grade h3{font-size:15px;break-after:avoid;border-width:2px;padding:0}.grade h3 small{font-size:13px}.sheethead h2{font-size:20px}.thead{padding-top:2px}.trow{grid-template-columns:230px 1fr 190px;padding:1px 6px;line-height:1.35;break-inside:avoid;font-size:13px}.track i{width:18px;font-size:10px}.tnow,.trow small{font-size:11px}.tname,.tnow{display:flex;gap:8px;align-items:baseline}.sign{text-align:center;width:300px;margin:8px auto 0 0;font-size:13px;break-inside:avoid}}
+
+.scan{display:block;width:100%;height:auto;margin-top:12px;border:1px solid #d5dcd8}
+.asg section{display:flex;flex-direction:column;align-items:flex-start}
+.asg h3{align-self:stretch;min-height:0}.asg ul{align-self:stretch;flex:1}
+.asg .mini{margin-top:12px}
