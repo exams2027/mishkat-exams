@@ -3,12 +3,12 @@
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const LIVE = !!(window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.apiKey);
 const DEFAULTS = {
-  school: 'متوسطة وثانوية مشكاة الشعلة الأهلية',
+  school: 'متوسطة وثانوية المشكاة الأهلية',
   term: 'الفصل الدراسي الأول', year: '1448',
-  director: 'أ/ صلاح بن محمد الصبحي',
+  director: '',
   offsets: [-14, -7, -2, 0, 0, 0, 0, 1, 1, 2, 2, 3, 4, 5]
 };
-const S = { ready: false, user: null, me: null, denied: false, error: '', exams: [], members: [], log: [], settings: { ...DEFAULTS } };
+const S = { ready: false, user: null, me: null, denied: false, error: '', exams: [], members: [], log: [], lib: {}, settings: { ...DEFAULTS } };
 
 const pad = n => String(n).padStart(2, '0');
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -44,20 +44,26 @@ function demoData() {
       exams.push(e);
     }));
   }
-  return { exams, log, members: [], settings: { ...DEFAULTS } };
+  const n = (n, c, s, k) => ({ n, u: 'https://drive.google.com/', c, s, k });
+  const lib = {
+    files: [n('نموذج مراجعة ورقة اختبار', 'النماذج', [2], 'all'), n('محضر فتح مظروف الأسئلة', 'المحاضر', [4], 'all'), n('كشف استلام أوراق الإجابة من الملاحظ', 'الكشوفات', [6], 'mid'), n('محضر متابعة لجنة التدقيق', 'المحاضر', [10], 'sec')],
+    hallsmid: [1, 2, 3].map(i => ({ no: i, place: `أول متوسط ${i}`, c: [5, 10, 6] })), hallssec: [1, 2, 3].map(i => ({ no: i, place: `أول ثانوي ${i}`, c: [10, 6, 5] })),
+    teammid: [{ t: 'لجنة التحكم والضبط', n: 'أ. سامي', r: 'وكيل المدرسة' }, { t: 'لجنة التحكم والضبط', n: 'أ. ماجد', r: 'عضو' }], teamsec: [{ t: 'لجنة التحكم والضبط', n: 'أ. نواف', r: 'وكيل المدرسة' }, { t: 'لجنة التحكم والضبط', n: 'أ. بدر', r: 'عضو' }]
+  };
+  return { exams, log, lib, members: [], settings: { ...DEFAULTS } };
 }
-const KEY = 'mishkat-exams-demo-3';
+const KEY = 'mishkat-exams-demo-4';
 const demo = {
   async start(paint) {
     let d = null;
     try { d = JSON.parse(localStorage.getItem(KEY)); } catch (_) { /* التخزين غير متاح */ }
     if (!d || d.day !== today()) d = demoData();
-    Object.assign(S, { exams: d.exams, log: d.log, members: d.members, settings: { ...DEFAULTS, ...d.settings } });
+    Object.assign(S, { exams: d.exams, log: d.log, lib: d.lib || {}, members: d.members, settings: { ...DEFAULTS, ...d.settings } });
     S.user = { name: 'مستخدم العرض', email: 'demo' }; S.me = { role: 'admin', section: 'all' }; S.ready = true;
     this.paint = paint; paint();
   },
   keep() {
-    try { localStorage.setItem(KEY, JSON.stringify({ day: today(), exams: S.exams, log: S.log, members: S.members, settings: S.settings })); } catch (_) { /* تجاهل */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ day: today(), exams: S.exams, log: S.log, lib: S.lib, members: S.members, settings: S.settings })); } catch (_) { /* تجاهل */ }
     this.paint();
   },
   async setSteps(id, from, to, on, note) {
@@ -78,6 +84,7 @@ const demo = {
   },
   async removeExam(id) { S.exams = S.exams.filter(e => e.id !== id); this.keep(); },
   async saveSettings(s) { S.settings = { ...S.settings, ...s }; this.keep(); },
+  async saveLib(p) { S.lib = { ...S.lib, ...p }; this.keep(); },
   async saveMember(m) { S.members = S.members.filter(x => x.email !== m.email).concat(m); this.keep(); },
   async removeMember(email) { S.members = S.members.filter(x => x.email !== email); this.keep(); },
   async reset() { try { localStorage.removeItem(KEY); } catch (_) { /* تجاهل */ } await this.start(this.paint); },
@@ -97,7 +104,7 @@ const live = {
   },
   async enter(u) {
     this.offs.forEach(f => f()); this.offs = [];
-    Object.assign(S, { user: null, me: null, denied: false, error: '', exams: [], members: [], log: [], settings: { ...DEFAULTS } });
+    Object.assign(S, { user: null, me: null, denied: false, error: '', exams: [], members: [], log: [], lib: {}, settings: { ...DEFAULTS } });
     if (!u) { S.ready = true; return this.paint(); }
     const F = this.F, email = (u.email || '').toLowerCase();
     S.user = { name: u.displayName || email, email };
@@ -111,6 +118,7 @@ const live = {
     this.offs.push(
       F.onSnapshot(col('exams'), s => { S.exams = rows(s); S.ready = true; this.paint(); }, fail),
       F.onSnapshot(F.doc(this.db, 'settings', 'app'), s => { S.settings = { ...DEFAULTS, ...(s.data() || {}) }; this.paint(); }, fail),
+      F.onSnapshot(F.doc(this.db, 'settings', 'library'), s => { S.lib = s.data() || {}; this.paint(); }, fail),
       F.onSnapshot(F.query(col('log'), F.orderBy('at', 'desc'), F.limit(300)), s => { S.log = rows(s); this.paint(); }, fail));
     if (S.me.role === 'admin') this.offs.push(F.onSnapshot(col('members'), s => { S.members = s.docs.map(d => ({ ...d.data(), email: d.id })); this.paint(); }, fail));
   },
@@ -137,6 +145,7 @@ const live = {
   },
   removeExam(id) { return this.F.deleteDoc(this.F.doc(this.db, 'exams', id)); },
   saveSettings(s) { return this.F.setDoc(this.F.doc(this.db, 'settings', 'app'), s, { merge: true }); },
+  saveLib(p) { return this.F.setDoc(this.F.doc(this.db, 'settings', 'library'), p, { merge: true }); },
   saveMember({ email, ...m }) { return this.F.setDoc(this.F.doc(this.db, 'members', email), m); },
   removeMember(email) { return this.F.deleteDoc(this.F.doc(this.db, 'members', email)); },
   signIn() { return this.A.signInWithPopup(this.auth, new this.A.GoogleAuthProvider()); },
