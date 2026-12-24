@@ -20,7 +20,7 @@ const SEC = {
   mid: { name: 'المتوسط', grades: ['الأول المتوسط', 'الثاني المتوسط', 'الثالث المتوسط'], subjects: ['القرآن الكريم والدراسات الإسلامية', 'لغتي الخالدة', 'الرياضيات', 'العلوم', 'الدراسات الاجتماعية', 'اللغة الإنجليزية', 'المهارات الرقمية'] },
   sec: { name: 'الثانوي', grades: ['الأول الثانوي', 'الثاني الثانوي', 'الثالث الثانوي'], subjects: ['القرآن الكريم وتفسيره', 'الرياضيات', 'الكفايات اللغوية', 'اللغة الإنجليزية', 'الفيزياء', 'الكيمياء', 'الأحياء', 'التقنية الرقمية'] }
 };
-const TABS = [['wheel', 'عجلة السير'], ['tracks', 'خطوط المواد'], ['dates', 'الجدول'], ['log', 'سجل الحركة']];
+const TABS = [['wheel', 'لوحة المتابعة'], ['tracks', 'تفاصيل المواد'], ['dates', 'جدول الاختبارات'], ['log', 'سجل الحركة']];
 const ROLES = { admin: 'مدير المنصة', editor: 'يعتمد الخطوات', viewer: 'مشاهدة فقط' };
 const PREVIEW = !!window.PREVIEW;
 
@@ -98,14 +98,26 @@ function sun() {
   });
   return `<svg class="sun" viewBox="-330 -330 660 660" aria-hidden="true">${out}</svg>`;
 }
+/* المراحل الأربع: تجميع مبسّط للمحطات الـ14 */
+const PH = [['قبل الاختبار', 'التكليف واستلام الأسئلة وتصويرها', 3], ['يوم الاختبار', 'فتح المظاريف وتوزيعها وجمع الأوراق', 7], ['التصحيح والرصد', 'التصحيح والرصد والتدقيق والمطابقة', 11], ['اعتماد النتائج', 'مراجعة الأوائل وإغلاق الدرجات في نور', 14]];
 function home() {
   const panel = sec => {
-    const l = examsOf(sec), late = l.filter(isLate).length, fin = l.filter(e => doneCount(e) === 14).length;
-    return `<button class="panel p-${sec}" data-a="go" data-sec="${sec}"><span class="ptext"><span class="pname">${SEC[sec].name}</span><span class="ppct" dir="ltr"><b>${pct(l)}</b>%</span>
-      <span class="pline">${l.length ? `أُغلقت درجات ${fin} من ${nExams(l.length)}` : 'لم تُضف المواد بعد'}</span>${late ? `<span class="late">${nLate(late)}</span>` : ''}</span></button>`;
+    const l = examsOf(sec), late = l.filter(isLate).length, fin = l.filter(e => doneCount(e) === 14).length, name = SEC[sec].name;
+    if (!l.length) return `<section class="panel p-${sec}"><h2>القسم ${name}</h2><p class="pline">لم تُضف مواد الاختبارات بعد.${isAdmin() ? ' ابدأ بإضافة مواد كل صف.' : ''}</p><button class="enter" data-a="${isAdmin() ? 'startbulk' : 'go'}" data-sec="${sec}">${isAdmin() ? `إضافة مواد ${name}` : `فتح القسم ${name}`}</button></section>`;
+    return `<section class="panel p-${sec}"><h2>القسم ${name}</h2>
+      <dl class="nums"><div><dt>مواد الاختبارات</dt><dd>${l.length}</dd></div><div><dt>انتهت تمامًا</dt><dd>${fin}</dd></div><div class="${late ? 'hot' : ''}"><dt>متأخرة</dt><dd>${late}</dd></div></dl>
+      <p class="pline">كم مادة أنهت كل مرحلة؟</p>
+      <ol class="phases">${PH.map(([t, d, n]) => { const c = l.filter(e => doneCount(e) >= n).length; return `<li><span><b>${t}</b><small>${d}</small></span><strong>${c} من ${l.length}</strong><i><u style="width:${c / l.length * 100}%"></u></i></li>`; }).join('')}</ol>
+      <button class="enter" data-a="go" data-sec="${sec}">فتح القسم ${name}</button></section>`;
   };
-  return `${demoBar()}<main class="homewrap"><header class="hometop"><div><h1>متابعة اختبارات ${h(S.settings.term)} ${h(S.settings.year)}هـ</h1><p>${h(S.settings.school)}</p></div>${tools()}</header>
-    <div class="gates">${panel('mid')}${panel('sec')}${sun()}<div class="disc"><img src="assets/logo.png" alt="شعار مجموعة المشكاة التعليمية"></div></div></main>`;
+  const due = S.exams.filter(e => { const d = dueOf(e); return d && d <= today(); }).sort((a, b) => dueOf(a) < dueOf(b) ? -1 : 1).slice(0, 8);
+  const how = [['أضف المواد', 'المادة ومعلمها وتاريخ اختبارها، مرة واحدة في بداية الفترة.'], ['اعتمد كل خطوة عند إنجازها', 'لكل مادة 14 خطوة، من تكليف المعلم بوضع الأسئلة حتى إغلاق الدرجات في نور.'], ['تابع المتأخر', 'المنصة تنبهك إلى كل مادة تجاوزت موعد خطوتها.']];
+  return `${demoBar()}<header class="hometop"><img src="assets/logo.png" alt="شعار مجموعة المشكاة التعليمية"><div><h1>متابعة اختبارات ${h(S.settings.term)} ${h(S.settings.year)}هـ</h1><p>${h(S.settings.school)}</p></div>${tools()}</header>
+  <main><p class="lead">هنا تعرف أين وصلت كل مادة، من وضع الأسئلة حتى إغلاق الدرجات في نور. اختر القسم.</p>
+    <div class="gates">${panel('mid')}${panel('sec')}</div>
+    <div class="sheet ${S.exams.length ? 'two' : ''}">${S.exams.length ? `<section><h2>مطلوب اليوم في القسمين</h2>${due.length ? `<ul class="rows">${due.map(e => { const n = doneCount(e) + 1; return `<li><button class="rowmain" data-a="exam" data-id="${h(e.id)}"><i style="--c:${col(n)}">${n}</i><span><b>${h(e.subject)}، ${place(e)}</b><small>الخطوة المطلوبة: ${ST[n - 1][1]}</small></span></button><span class="due ${isLate(e) ? 'late' : ''}">${dueText(e)}</span></li>`; }).join('')}</ul>` : '<p class="quiet">لا يوجد شيء مطلوب اليوم ولا مواد متأخرة.</p>'}</section>` : ''}
+      <section><h2>كيف تعمل المنصة؟</h2><ol class="how">${how.map(([t, d], i) => `<li><i>${i + 1}</i><span><b>${t}</b><small>${d}</small></span></li>`).join('')}</ol></section></div></main>
+  <footer class="foot"><span>${h(S.settings.school)}</span><span>مدير المدرسة ورئيس لجنة التحصيل الدراسي: ${h(S.settings.director)}</span></footer>`;
 }
 const demoBar = () => LIVE ? '' : `<p class="demo">نسخة عرض: المواد والمعلمون والتواريخ هنا تجريبية، والتعديل يُحفظ على جهازك فقط. <button data-a="reset">إعادة البيانات</button></p>`;
 const tools = () => `<nav class="tools" aria-label="أدوات">${isAdmin() ? '<button data-a="admin">الإدارة</button>' : ''}<button data-a="show">شاشة العرض</button>${LIVE ? `<button data-a="out" title="${h(S.user.email)}">خروج</button>` : ''}</nav>`;
@@ -274,6 +286,7 @@ function show(on) {
 }
 const ACT = {
   go: d => { nav(d.sec, V.sec ? V.tab : 'wheel'); scrollTo(0, 0); }, home: () => nav(''), tab: d => nav(V.sec, d.t), grade: d => { V.grade = d.g; paint(); },
+  startbulk: d => { nav(d.sec); dlg({ k: 'bulk' }); },
   station: d => dlg({ k: 'station', n: +d.n }), exam: d => dlg({ k: 'exam', id: d.id }), askdel: d => dlg({ k: 'exam', id: d.id, ask: 1 }),
   edit: d => dlg({ k: 'edit', id: d.id }), new: () => dlg({ k: 'edit' }), bulk: () => dlg({ k: 'bulk' }), admin: () => dlg({ k: 'admin' }), close: closeDlg,
   ok: d => { const e = S.exams.find(x => x.id === d.id), n = +d.n, note = d.note ? $('#f-note').value.trim() : ''; if (d.note) $('#f-note').value = ''; return run(() => store.setSteps(d.id, doneCount(e) + 1, n, true, note), n === 14 ? `اكتمل سير مادة ${e.subject}` : `اعتُمدت «${ST[n - 1][0]}» لمادة ${e.subject}`); },
