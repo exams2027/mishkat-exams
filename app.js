@@ -20,7 +20,7 @@ const SEC = {
   mid: { name: 'المتوسط', grades: ['الأول المتوسط', 'الثاني المتوسط', 'الثالث المتوسط'], subjects: ['القرآن الكريم والدراسات الإسلامية', 'لغتي الخالدة', 'الرياضيات', 'العلوم', 'الدراسات الاجتماعية', 'اللغة الإنجليزية', 'المهارات الرقمية'] },
   sec: { name: 'الثانوي', grades: ['الأول الثانوي', 'الثاني الثانوي'], subjects: ['القرآن الكريم وتفسيره', 'الرياضيات', 'الكفايات اللغوية', 'اللغة الإنجليزية', 'الفيزياء', 'الكيمياء', 'الأحياء', 'التقنية الرقمية'] }
 };
-const TABS = [['wheel', 'لوحة المتابعة'], ['tracks', 'تفاصيل المواد'], ['dates', 'جدول الاختبارات'], ['assign', 'التكاليف والإقرارات'], ['halls', 'اللجان وفرق العمل'], ['files', 'ملفات الكنترول'], ['log', 'سجل الحركة']];
+const TABS = [['wheel', 'لوحة المتابعة'], ['tracks', 'تفاصيل المواد'], ['dates', 'جدول الاختبارات'], ['recv', 'كشاف الاستلام'], ['assign', 'التكاليف والإقرارات'], ['halls', 'اللجان وفرق العمل'], ['files', 'ملفات الكنترول'], ['log', 'سجل الحركة']];
 const ROLES = { admin: 'مدير المنصة', editor: 'يعتمد الخطوات', viewer: 'مشاهدة فقط' };
 const PREVIEW = !!window.PREVIEW;
 
@@ -144,7 +144,7 @@ function section() {
   const sec = V.sec, all = examsOf(sec), list = all.filter(e => !V.grade || e.grade === V.grade);
   const late = list.filter(isLate).length, steps = list.reduce((a, e) => a + doneCount(e), 0);
   const other = sec === 'mid' ? 'sec' : 'mid';
-  const body = ['files', 'halls', 'assign'].includes(V.tab) ? `<main class="sheet">${{ files, halls, assign }[V.tab]()}</main>` : !all.length ? empty() : V.tab === 'wheel' || V.show ? '' : `<main class="sheet">${{ tracks, dates, log: logView }[V.tab](list)}</main>`;
+  const body = ['files', 'halls', 'assign'].includes(V.tab) ? `<main class="sheet">${{ files, halls, assign }[V.tab]()}</main>` : !all.length ? empty() : V.tab === 'wheel' || V.show ? '' : `<main class="sheet">${{ tracks, dates, recv, log: logView }[V.tab](list)}</main>`;
   return `${demoBar()}<header class="bar"><button class="brand" data-a="home" aria-label="الشاشة الرئيسة"><img src="assets/logo.png?v=4" alt=""><span>${h(S.settings.school)}</span></button>
     <div class="swap" role="group" aria-label="القسم"><button aria-pressed="${sec === 'mid'}" data-a="go" data-sec="mid">المتوسط</button><button aria-pressed="${sec === 'sec'}" data-a="go" data-sec="sec">الثانوي</button></div>${tools()}</header>
   <section class="field"><div class="fieldtop"><div><h1>${V.show ? `اختبارات القسم ${SEC[sec].name}` : `القسم ${SEC[sec].name}`}</h1>
@@ -215,6 +215,27 @@ function tracks(list) {
   }).join('')}
   <p class="sign">مدير المدرسة ورئيس لجنة التحصيل الدراسي<br><b>${h(S.settings.director)}</b><br>التوقيع: ............................</p>`;
 }
+/* كشاف استلام الاختبارات: ما سلّمه المعلم من كل مادة. يُحفظ مع خطوات المادة (steps.rec) فيكتبه من يعتمد الخطوات */
+const RC = [['a', 'أساسي'], ['aa', 'إجابة الأساسي'], ['b', 'بديل'], ['ba', 'إجابة البديل'], ['m', 'جدول المواصفات'], ['r', 'دور ثانٍ'], ['ra', 'إجابة الدور الثاني']];
+const central = e => /مركزي/.test(e.subject);
+const recOf = e => (e.steps && e.steps.rec) || {};
+const recNeed = e => RC.filter(([k]) => !(central(e) && (k === 'a' || k === 'aa')));
+const recGot = e => recNeed(e).filter(([k]) => recOf(e)[k]).length;
+const recFull = e => recGot(e) === recNeed(e).length;
+const PAPER = 46; // رقم صورة الكشاف الورقي
+function recv(list) {
+  const l = [...list].sort((a, b) => byDate(a, b) || a.grade.localeCompare(b.grade)), none = l.filter(e => !recGot(e) && doneCount(e) < 2), part = l.filter(e => recGot(e) && !recFull(e)), wait = l.filter(e => recFull(e) && doneCount(e) < 2), ed = canEdit(V.sec);
+  const state = e => doneCount(e) >= 2 ? (recFull(e) || !recGot(e) ? ['ok', 'اعتُمد الاستلام'] : ['part', 'اعتُمد وينقصه شيء']) : recFull(e) ? ['full', 'اكتمل، ينتظر الاعتماد'] : recGot(e) ? ['part', `ناقص ${recNeed(e).length - recGot(e)}`] : ['none', 'لم يُسلَّم'];
+  const who = e => `<li><b>${h(e.teacher || 'بلا معلم')}</b>: ${h(e.subject)}، ${h(e.grade)}${e.date ? `، اختبارها ${wday(e.date)} ${greg(e.date)}` : ''}`;
+  return `<div class="sheethead"><h2>كشاف استلام الاختبارات<small>${ed ? 'اضغط كل ورقة تستلمها من المعلم، ثم اعتمد الاستلام.' : 'ما استُلم من كل معلم.'}</small></h2><div class="acts">${ed && wait.length > 1 ? `<button class="btn" data-a="recall">اعتماد كل المكتمل (${wait.length})</button>` : ''}<button class="btn line" data-a="scan" data-p="${PAPER}">الكشاف الورقي</button>${PREVIEW ? '' : '<button class="btn line" data-a="print">طباعة الكشاف</button>'}</div></div>
+  ${none.length || part.length ? `<div class="review"><h3>المتبقي</h3><ul>${none.map(e => `${who(e)}. لم يُسلَّم شيء</li>`).join('')}${part.map(e => `${who(e)}. ينقصها ${recNeed(e).filter(([k]) => !recOf(e)[k]).map(x => x[1]).join('، ')}</li>`).join('')}</ul></div>` : ''}
+  <div class="recs">${l.map(e => { const c = recOf(e), [k, t] = state(e), n = doneCount(e); return `<section class="rec is-${k}"><header><button class="rowmain" data-a="exam" data-id="${h(e.id)}"><span><b>${h(e.teacher || 'بلا معلم')}</b><small>${h(e.subject)}، ${h(e.grade)}${e.date ? `<br>${wday(e.date)} ${greg(e.date)}` : ''}</small></span></button><em>${t}</em></header>
+    <div class="ticks" role="group" aria-label="أوراق ${h(e.subject)}، ${h(e.grade)}">${RC.map(([x, w]) => central(e) && (x === 'a' || x === 'aa') ? `<span class="pc cen">${w}: مركزي</span>` : `<button class="pc" data-a="rec" data-id="${h(e.id)}" data-x="${x}" aria-pressed="${!!c[x]}" ${ed ? '' : 'disabled'}>${w}</button>`).join('')}</div>
+    ${c.note ? `<p class="rnote">${h(c.note)}</p>` : ''}${c.by ? `<p class="small">آخر تسجيل: ${h(c.by)}، ${stamp(c.at)}</p>` : ''}
+    ${ed ? `<div class="acts">${n < 2 && recFull(e) ? `<button class="mini" data-a="ok" data-id="${h(e.id)}" data-n="2">اعتماد الاستلام</button>` : ''}${n === 2 ? `<button class="mini" data-a="ok" data-id="${h(e.id)}" data-n="3">اعتماد التصوير</button>` : ''}${recFull(e) ? '' : `<button class="mini line" data-a="recfull" data-id="${h(e.id)}">استلمت الكل</button>`}<button class="mini line" data-a="recnote" data-id="${h(e.id)}">${c.note ? 'تعديل الملحوظة' : 'ملحوظة'}</button></div>` : ''}</section>`; }).join('')}</div>
+  <div class="recprint"><h2>كشاف استلام الاختبارات النهائية، القسم ${SEC[V.sec].name}، ${h(S.settings.term)} ${h(S.settings.year)}هـ</h2><p>${h(S.settings.school)}، ${hij(today())}</p><table><thead><tr><th>م</th><th>المعلم</th><th>المادة</th>${RC.map(x => `<th>${x[1]}</th>`).join('')}<th>ملحوظات</th></tr></thead><tbody>${l.map((e, i) => `<tr><td>${i + 1}</td><td>${h(e.teacher)}</td><td>${h(e.subject)}، ${h(e.grade)}</td>${RC.map(([k]) => `<td>${central(e) && (k === 'a' || k === 'aa') ? 'مركزي' : recOf(e)[k] ? '✓' : ''}</td>`).join('')}<td>${h(recOf(e).note || '')}</td></tr>`).join('')}</tbody></table><p class="sign">مدير المدرسة<br><b>${h(S.settings.director)}</b><br>التوقيع: ............................</p></div>`;
+}
+const setRec = (id, p) => store.setRec(id, p).catch(e => { console.error(e); toast(errText(e), true); });
 const byDate = (a, b) => (a.date || '9').localeCompare(b.date || '9') || a.period - b.period;
 function dates(list) {
   const days = [...new Set(list.map(e => e.date || ''))].sort((a, b) => (a || '9').localeCompare(b || '9'));
@@ -289,9 +310,9 @@ const libOf = k => LIBS[k.replace(/(mid|sec)$/, '')];
 const D = {
   scan({ p }) {
     const by = k => (S.lib[k] || []).filter(x => x.p === p), a = by('assign'), q = by('decl'), m = [...by('teammid'), ...by('teamsec')], u = SCAN[p];
-    const name = a[0] ? `تكليف ${a[0].t}` : q[0] ? `إقرار ${q[0].t}` : m[0] ? `قرار تشكيل ${m[0].t}` : `ورقة ${p}`;
+    const name = a[0] ? `تكليف ${a[0].t}` : q[0] ? `إقرار ${q[0].t}` : m[0] ? `قرار تشكيل ${m[0].t}` : p === PAPER ? 'كشاف استلام الاختبارات الورقي' : `ورقة ${p}`;
     if (!u) loadScan(p);
-    return `<h2>${h(name)}</h2><p>${[...a, ...q].map(x => `${h(x.m)}، ${h(x.g)}`).join('<br>')}</p>${!u ? '<p class="quiet">جارٍ فتح التكليف…</p>' : u === 'none' ? '<p class="err">لم تُرفع صورة هذه الورقة بعد.</p>' : `<div class="acts"><a class="btn line" href="${h(u)}" download="${h(name)}.jpg">تنزيل</a></div><img class="scan" src="${h(u)}" alt="${h(name)}">`}`;
+    return `<h2>${h(name)}</h2><p>${[...a, ...q].map(x => `${h(x.m)}، ${h(x.g)}`).join('<br>')}</p>${!u ? '<p class="quiet">جارٍ فتح الورقة…</p>' : u === 'none' ? '<p class="err">لم تُرفع صورة هذه الورقة بعد.</p>' : `<div class="acts"><a class="btn line" href="${h(u)}" download="${h(name)}.jpg">تنزيل</a></div><img class="scan" src="${h(u)}" alt="${h(name)}">`}`;
   },
   station({ n }) {
     const l = examsOf(V.sec).filter(e => (!V.grade || e.grade === V.grade) && doneCount(e) === n - 1).sort(byDate);
@@ -306,6 +327,10 @@ const D = {
     ${(a => a && a.p ? `<h3>أوراق المادة</h3><div class="acts"><button class="btn line" data-a="scan" data-p="${a.p}">تكليف ${h(a.t)}</button>${(S.lib.decl || []).filter(d => d.g === a.g && d.m === a.m && d.p).map(d => `<button class="btn line" data-a="scan" data-p="${d.p}">إقرار ${h(d.t)}</button>`).join('')}</div>` : '')(asgOf(e))}
     <ol class="steps">${ST.map((s, i) => { const st = e.steps && e.steps[i + 1]; return `<li class="${i < n ? 'on' : ''}" style="--c:${s[2]}"><i>${i + 1}</i><span>${s[1]}${i < n && st ? `<small>${h(st.by)}، ${stamp(st.at)}${st.note ? `<br>${h(st.note)}` : ''}</small>` : ''}</span>${ed && i === n - 1 ? `<button class="mini line" data-a="undo" data-id="${h(id)}" data-n="${i + 1}">تراجع</button>` : ed && i > n ? `<button class="mini line" data-a="ok" data-id="${h(id)}" data-n="${i + 1}">اعتماد حتى هنا</button>` : ''}</li>`; }).join('')}</ol>
     ${isAdmin() ? `<div class="acts">${ask ? `<span>حذف المادة وكل خطواتها نهائيًا؟</span><button class="btn bad" data-a="del" data-id="${h(id)}">حذف نهائي</button><button class="btn line" data-a="exam" data-id="${h(id)}">إبقاء المادة</button>` : `<button class="btn line" data-a="edit" data-id="${h(id)}">تعديل البيانات</button><button class="btn line" data-a="askdel" data-id="${h(id)}">حذف المادة</button>`}</div>` : ''}`;
+  },
+  recnote({ id }) {
+    const e = S.exams.find(x => x.id === id); if (!e) return '<p>حُذفت هذه المادة.</p>';
+    return `<h2>ملحوظة على الاستلام</h2><p>${h(e.subject)}، ${h(e.grade)}<br>${h(e.teacher)}</p><form data-f="recnote" data-id="${h(id)}"><label>الملحوظة<input name="note" id="f-recnote" maxlength="200" autocomplete="off" value="${h(recOf(e).note || '')}"></label><button class="btn">حفظ الملحوظة</button></form>`;
   },
   edit({ id }) {
     const e = S.exams.find(x => x.id === id) || { section: V.sec, grade: V.grade, subject: '', teacher: '', track: '', date: '', period: 1 };
@@ -384,6 +409,10 @@ const ACT = {
   undo: d => run(() => store.setSteps(d.id, +d.n, +d.n, false, ''), 'تم التراجع عن الخطوة'),
   del: d => run(() => store.removeExam(d.id), 'حُذفت المادة').then(ok => ok && closeDlg()),
   rmmember: d => run(() => store.removeMember(d.id), 'أُزيل العضو').then(ok => { if (ok) { $('#dlg').dataset.k = ''; dlg({ k: 'admin' }); } }),
+  rec: d => { const e = S.exams.find(x => x.id === d.id); setRec(d.id, { [d.x]: !recOf(e)[d.x] }); },
+  recfull: d => { const e = S.exams.find(x => x.id === d.id); setRec(d.id, Object.fromEntries(recNeed(e).map(([k]) => [k, true]))); },
+  recnote: d => dlg({ k: 'recnote', id: d.id }),
+  recall: () => { const l = examsOf(V.sec).filter(e => (!V.grade || e.grade === V.grade) && recFull(e) && doneCount(e) < 2); return run(async () => { for (const e of l) await store.setSteps(e.id, doneCount(e) + 1, 2, true, ''); }, `اعتُمد استلام ${nExams(l.length)}`).then(ok => ok && FX.burst(120, col(2))); },
   print: () => window.print(), show: () => show(true), unshow: () => show(false),
   reset: () => run(() => store.reset(), 'عادت البيانات التجريبية'), in: () => run(() => store.signIn()), out: () => run(() => store.signOut())
 };
@@ -399,6 +428,8 @@ document.addEventListener('submit', async ev => {
     const e = { section: f.dataset.sec, subject: v.subject.trim(), grade: v.grade, track: v.track.trim(), teacher: v.teacher.trim(), date: v.date, period: +v.period, time: v.time.trim() };
     if (f.dataset.id) e.id = f.dataset.id;
     if (await run(() => store.saveExams([e]), 'حُفظت المادة')) closeDlg();
+  } else if (k === 'recnote') {
+    if (await run(() => store.setRec(f.dataset.id, { note: v.note.trim() }), 'حُفظت الملحوظة')) closeDlg();
   } else if (k === 'bulk') {
     const bad = [], list = v.rows.split(/\r?\n/).map(r => r.split(/\t|\|/).map(c => c.trim())).filter(c => c[0]).map(([subject, teacher = '', d = '', per = '', time = '', grade = ''], i) => {
       const date = parseDate(d); if (d && !date) bad.push(`السطر ${i + 1}: «${d}»`);

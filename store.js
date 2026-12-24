@@ -75,6 +75,11 @@ const demo = {
     }
     this.keep();
   },
+  async setRec(id, p) {
+    const e = S.exams.find(x => x.id === id);
+    e.steps = { ...e.steps, rec: { ...(e.steps && e.steps.rec), ...p, by: S.user.name, at: Date.now() } };
+    this.keep();
+  },
   async saveExams(list) {
     for (const e of list) {
       const i = S.exams.findIndex(x => x.id === e.id);
@@ -135,6 +140,11 @@ const live = {
       }
       tx.update(ref, up);
     });
+  },
+  setRec(id, p) {
+    const up = { 'steps.rec.by': S.user.name, 'steps.rec.at': Date.now(), updatedAt: Date.now() };
+    for (const k in p) up[`steps.rec.${k}`] = p[k];
+    return this.F.updateDoc(this.F.doc(this.db, 'exams', id), up);
   },
   async saveExams(list) {
     const F = this.F, b = F.writeBatch(this.db);
