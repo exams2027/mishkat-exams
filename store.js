@@ -3,10 +3,10 @@
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const LIVE = !!(window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.apiKey);
 const DEFAULTS = {
-  school: 'متوسطة وثانوية المشكاة الأهلية',
+  school: 'متوسطة وثانوية مشكاة الشعلة الأهلية',
   term: 'الفصل الدراسي الأول', year: '1448',
   director: '',
-  offsets: [-14, -7, -2, 0, 0, 0, 0, 1, 1, 2, 2, 3, 4, 5]
+  offsets: [-7, -4, -1, 0, 0, 0, 0, 1, 1, 2, 2, 3, 4, 5]
 };
 const S = { ready: false, user: null, me: null, denied: false, error: '', exams: [], members: [], log: [], lib: {}, settings: { ...DEFAULTS } };
 
@@ -34,7 +34,7 @@ function demoData() {
       let n = DEFAULTS.offsets.filter(o => addDays(date, o) <= t).length;
       if ((i * 3 + g * 5) % 7 === 0) n = Math.max(1, n - 2); else if ((i + g) % 3 === 0) n = Math.min(14, n + 1);
       if (date > t) n = Math.min(n, 3);
-      const steps = {}, e = { id: `${sec}${g}${i}`, section: sec, grade, subject, track: '', teacher: T[(i + g) % 7], date, period: 1 + (g % 2), steps };
+      const steps = {}, e = { id: `${sec}${g}${i}`, section: sec, grade, subject, track: '', teacher: T[(i + g) % 7], date, period: 1 + (g % 2), time: g % 2 ? '9:45 - 12:15' : '7:30 - 9:30', steps };
       for (let s = 1; s <= n; s++) {
         let at = fromIso(addDays(date, DEFAULTS.offsets[s - 1])).getTime() + (7 + s % 6) * 36e5 + i * 42e4;
         at = Math.min(at, Date.now() - (15 - s) * 9e5);
@@ -52,7 +52,7 @@ function demoData() {
   };
   return { exams, log, lib, members: [], settings: { ...DEFAULTS } };
 }
-const KEY = 'mishkat-exams-demo-4';
+const KEY = 'mishkat-exams-demo-5';
 const demo = {
   async start(paint) {
     let d = null;

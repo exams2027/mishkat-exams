@@ -82,7 +82,7 @@ function gate() {
   const msg = S.denied
     ? `<h1>حسابك غير مضاف بعد</h1><p>اطلب من مدير المنصة إضافة بريدك: <b dir="ltr">${h(S.user.email)}</b></p><button class="btn" data-a="out">الدخول بحساب آخر</button>`
     : `<h1>متابعة اختبارات ${h(DEFAULTS.term)}</h1><p>الدخول لمنسوبي المدرسة المضافين في المنصة.</p><button class="btn" data-a="in">الدخول بحساب Google</button>`;
-  return `<main class="gate">${sun()}<div class="gatebox"><img src="assets/logo.png" alt="شعار مدارس المشكاة الأهلية">${msg}${S.error ? `<p class="err">${h(S.error)}</p>` : ''}</div></main>`;
+  return `<main class="gate">${sun()}<div class="gatebox"><img src="assets/logo.png?v=4" alt="شعار مجموعة المشكاة التعليمية">${msg}${S.error ? `<p class="err">${h(S.error)}</p>` : ''}</div></main>`;
 }
 /* شمس الشاشة الرئيسة: 14 شعاعًا لكل قسم، طول الشعاع = نسبة المواد التي عبرت المحطة */
 function sun() {
@@ -113,7 +113,7 @@ function home() {
   };
   const due = S.exams.filter(e => { const d = dueOf(e); return d && d <= today(); }).sort((a, b) => dueOf(a) < dueOf(b) ? -1 : 1).slice(0, 8);
   const how = [['أضف المواد', 'المادة ومعلمها وتاريخ اختبارها، مرة واحدة في بداية الفترة.'], ['اعتمد كل خطوة عند إنجازها', 'لكل مادة 14 خطوة، من تكليف المعلم بوضع الأسئلة حتى إغلاق الدرجات في نور.'], ['تابع المتأخر', 'المنصة تنبهك إلى كل مادة تجاوزت موعد خطوتها.']];
-  return `${demoBar()}<header class="hometop"><img src="assets/logo.png" alt="شعار مدارس المشكاة الأهلية"><div><h1>متابعة اختبارات ${h(S.settings.term)} ${h(S.settings.year)}هـ</h1><p>${h(S.settings.school)}</p></div>${tools()}</header>
+  return `${demoBar()}<header class="hometop"><img src="assets/logo.png?v=4" alt="شعار مجموعة المشكاة التعليمية"><div><h1>متابعة اختبارات ${h(S.settings.term)} ${h(S.settings.year)}هـ</h1><p>${h(S.settings.school)}</p></div>${tools()}</header>
   <main><p class="lead">هنا تعرف أين وصلت كل مادة، من وضع الأسئلة حتى إغلاق الدرجات في نور. اختر القسم.</p>
     <div class="gates">${panel('mid')}${panel('sec')}</div>
     <div class="sheet ${S.exams.length ? 'two' : ''}">${S.exams.length ? `<section><h2>مطلوب اليوم في القسمين</h2>${due.length ? `<ul class="rows">${due.map(e => { const n = doneCount(e) + 1; return `<li><button class="rowmain" data-a="exam" data-id="${h(e.id)}"><i style="--c:${col(n)}">${n}</i><span><b>${h(e.subject)}، ${place(e)}</b><small>الخطوة المطلوبة: ${ST[n - 1][1]}</small></span></button><span class="due ${isLate(e) ? 'late' : ''}">${dueText(e)}</span></li>`; }).join('')}</ul>` : '<p class="quiet">لا يوجد شيء مطلوب اليوم ولا مواد متأخرة.</p>'}</section>` : ''}
@@ -128,7 +128,7 @@ function section() {
   const late = list.filter(isLate).length, steps = list.reduce((a, e) => a + doneCount(e), 0);
   const other = sec === 'mid' ? 'sec' : 'mid';
   const body = V.tab === 'files' || V.tab === 'halls' ? `<main class="sheet">${{ files, halls }[V.tab]()}</main>` : !all.length ? empty() : V.tab === 'wheel' || V.show ? '' : `<main class="sheet">${{ tracks, dates, log: logView }[V.tab](list)}</main>`;
-  return `${demoBar()}<header class="bar"><button class="brand" data-a="home" aria-label="الشاشة الرئيسة"><img src="assets/logo.png" alt=""><span>${h(S.settings.school)}</span></button>
+  return `${demoBar()}<header class="bar"><button class="brand" data-a="home" aria-label="الشاشة الرئيسة"><img src="assets/logo.png?v=4" alt=""><span>${h(S.settings.school)}</span></button>
     <div class="swap" role="group" aria-label="القسم"><button aria-pressed="${sec === 'mid'}" data-a="go" data-sec="mid">المتوسط</button><button aria-pressed="${sec === 'sec'}" data-a="go" data-sec="sec">الثانوي</button></div>${tools()}</header>
   <section class="field"><div class="fieldtop"><div><h1>${V.show ? `اختبارات القسم ${SEC[sec].name}` : `القسم ${SEC[sec].name}`}</h1>
     <p>${all.length ? `أُنجزت ${steps} خطوة من ${list.length * 14}${late ? `، و<b class="late">${nLate(late)}</b>` : '، والسير في موعده'}` : `${h(S.settings.term)} ${h(S.settings.year)}هـ`}</p></div>
@@ -162,7 +162,7 @@ function wheel(list) {
     cards += `<button class="card" style="--c:${s[2]};left:${x / W * 100}%;top:${y / H * 100}%" data-a="station" data-n="${i + 1}"><i>${i + 1}</i><b>${s[0]}</b><span class="cdesc">${s[1]}</span><span class="cnum">عبرها ${passed[i]} من ${list.length}${lt ? ` <em>${lt} متأخرة</em>` : ''}</span></button>`;
   });
   return `<div class="wheel"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><g>${rays}</g><circle cx="${CX}" cy="${CY}" r="146" class="ring0"/><circle cx="${CX}" cy="${CY}" r="146" class="ring1" stroke-dasharray="${C * p / 100} ${C}" transform="rotate(-90 ${CX} ${CY}) scale(1 1)"/><circle cx="${CX}" cy="${CY}" r="134" fill="#fff"/><g>${toks}</g></svg>
-    <div class="core"><img src="assets/logo.png" alt=""><strong>${p}%</strong></div>${cards}</div>
+    <div class="core"><img src="assets/logo.png?v=4" alt=""><strong>${p}%</strong></div>${cards}</div>
     <p class="hint">كل ورقة على الشعاع مادة تنتظر هذه المحطة، والورقة الصفراء متأخرة. طول الشعاع يبيّن كم مادة عبرت.</p>`;
 }
 const tokenSpots = () => { const m = {}; document.querySelectorAll('.tok').forEach(t => m[t.dataset.id] = t.style.transform); return m; };
@@ -186,7 +186,7 @@ function nowList(list) {
 function dayList(list) {
   const day = list.map(e => e.date).filter(d => d && d >= today()).sort()[0];
   const l = list.filter(e => e.date === day);
-  return `<section><h2>${!day ? 'الاختبار القادم' : day === today() ? 'اختبارات اليوم' : 'الاختبار القادم'}</h2>${!day ? '<p class="quiet">لا اختبارات قادمة في الجدول.</p>' : `<div class="day"><p class="dayname">${wday(day)}<small>${hij(day)}، ${greg(day)}</small></p>${l.map(e => `<button class="slot" data-a="exam" data-id="${h(e.id)}"><b>${h(e.subject)}</b><small>${place(e)}، الفترة ${e.period == 2 ? 'الثانية' : 'الأولى'}</small></button>`).join('')}</div>`}</section>`;
+  return `<section><h2>${!day ? 'الاختبار القادم' : day === today() ? 'اختبارات اليوم' : 'الاختبار القادم'}</h2>${!day ? '<p class="quiet">لا اختبارات قادمة في الجدول.</p>' : `<div class="day"><p class="dayname">${wday(day)}<small>${hij(day)}، ${greg(day)}</small></p>${l.map(e => `<button class="slot" data-a="exam" data-id="${h(e.id)}"><b>${h(e.subject)}</b><small>${place(e)}، الفترة ${e.period == 2 ? 'الثانية' : 'الأولى'}</small>${e.time ? `<small class="time" dir="ltr">${h(e.time)}</small>` : ''}</button>`).join('')}</div>`}</section>`;
 }
 function tracks(list) {
   return `<div class="sheethead"><h2>خط سير كل مادة</h2><div class="acts">${isAdmin() ? '<button class="btn" data-a="bulk">إضافة مواد صف</button><button class="btn line" data-a="new">إضافة مادة</button>' : ''}${PREVIEW ? '' : '<button class="btn line" data-a="print">طباعة التقرير</button>'}</div></div>
@@ -201,7 +201,7 @@ function tracks(list) {
 const byDate = (a, b) => (a.date || '9').localeCompare(b.date || '9') || a.period - b.period;
 function dates(list) {
   const days = [...new Set(list.map(e => e.date || ''))].sort((a, b) => (a || '9').localeCompare(b || '9'));
-  return `<div class="sheethead"><h2>جدول الاختبارات</h2></div><div class="days">${days.map(d => `<section class="day ${d === today() ? 'istoday' : ''}"><p class="dayname">${d ? wday(d) : 'بلا تاريخ'}${d ? `<small>${hij(d)}، ${greg(d)}</small>` : ''}</p>${list.filter(e => (e.date || '') === d).sort(byDate).map(e => `<button class="slot" data-a="exam" data-id="${h(e.id)}"><b>${h(e.subject)}</b><small>${place(e)}، الفترة ${e.period == 2 ? 'الثانية' : 'الأولى'}</small><span class="bar14"><i style="width:${doneCount(e) / 14 * 100}%"></i></span></button>`).join('')}</section>`).join('')}</div>`;
+  return `<div class="sheethead"><h2>جدول الاختبارات</h2></div><div class="days">${days.map(d => `<section class="day ${d === today() ? 'istoday' : ''}"><p class="dayname">${d ? wday(d) : 'بلا تاريخ'}${d ? `<small>${hij(d)}، ${greg(d)}</small>` : ''}</p>${list.filter(e => (e.date || '') === d).sort(byDate).map(e => `<button class="slot" data-a="exam" data-id="${h(e.id)}"><b>${h(e.subject)}</b><small>${place(e)}، الفترة ${e.period == 2 ? 'الثانية' : 'الأولى'}</small>${e.time ? `<small class="time" dir="ltr">${h(e.time)}</small>` : ''}<span class="bar14"><i style="width:${doneCount(e) / 14 * 100}%"></i></span></button>`).join('')}</section>`).join('')}</div>`;
 }
 function logView(list) {
   const ids = new Set(list.map(e => e.id));
@@ -245,7 +245,7 @@ const D = {
   exam({ id, ask }) {
     const e = S.exams.find(x => x.id === id); if (!e) return '<p>حُذفت هذه المادة.</p>';
     const n = doneCount(e), ed = canEdit(e.section);
-    return `<header style="--c:${n < 14 ? col(n + 1) : col(14)}"><i>${n < 14 ? n + 1 : 14}</i><div><h2>${h(e.subject)}</h2><p>${place(e)}${e.teacher ? `، ${h(e.teacher)}` : ''}${e.date ? `<br>${wday(e.date)} ${hij(e.date)}، ${greg(e.date)}` : ''}</p></div></header>
+    return `<header style="--c:${n < 14 ? col(n + 1) : col(14)}"><i>${n < 14 ? n + 1 : 14}</i><div><h2>${h(e.subject)}</h2><p>${place(e)}${e.teacher ? `، ${h(e.teacher)}` : ''}${e.date ? `<br>${wday(e.date)} ${hij(e.date)}، ${greg(e.date)}${e.time ? `، <bdi dir="ltr">${h(e.time)}</bdi>` : ''}` : ''}</p></div></header>
     ${n === 14 ? '<p class="done">اكتمل سير هذه المادة وأُغلقت درجاتها في نور.</p>' : `<div class="next"><p>الخطوة التالية${isLate(e) ? ` <span class="late">${dueText(e)}</span>` : ''}</p><strong>${ST[n][1]}</strong>${ed ? `<label>ملاحظة (اختيارية)<input id="f-note" maxlength="200" autocomplete="off"></label><button class="btn" data-a="ok" data-id="${h(id)}" data-n="${n + 1}" data-note="1">اعتماد «${ST[n][0]}»</button>` : ''}</div>`}
     ${n < 14 ? (l => l.length ? `<h3>ملفات هذه الخطوة</h3><ul class="dfiles">${l.map(fileRow).join('')}</ul>` : '')(filesOf(e.section).filter(f => f.s.includes(n + 1))) : ''}
     <ol class="steps">${ST.map((s, i) => { const st = e.steps && e.steps[i + 1]; return `<li class="${i < n ? 'on' : ''}" style="--c:${s[2]}"><i>${i + 1}</i><span>${s[1]}${i < n && st ? `<small>${h(st.by)}، ${stamp(st.at)}${st.note ? `<br>${h(st.note)}` : ''}</small>` : ''}</span>${ed && i === n - 1 ? `<button class="mini line" data-a="undo" data-id="${h(id)}" data-n="${i + 1}">تراجع</button>` : ed && i > n ? `<button class="mini line" data-a="ok" data-id="${h(id)}" data-n="${i + 1}">اعتماد حتى هنا</button>` : ''}</li>`; }).join('')}</ol>
@@ -260,10 +260,11 @@ const D = {
     <label>المعلم<input name="teacher" id="f-teacher" maxlength="80" value="${h(e.teacher)}"></label>
     <label>تاريخ الاختبار (ميلادي)<input type="date" name="date" id="f-date" value="${h(e.date)}"></label>
     <label>الفترة<select name="period" id="f-period"><option value="1">الأولى</option><option value="2" ${e.period == 2 ? 'selected' : ''}>الثانية</option></select></label>
+    <label>الوقت (اختياري)<input name="time" id="f-time" dir="ltr" maxlength="20" placeholder="7:30 - 9:30" value="${h(e.time)}"></label>
     <button class="btn">حفظ المادة</button></form>`;
   },
   bulk() {
-    return `<h2>إضافة مواد صف كامل</h2><p>انسخ الأعمدة من Excel بهذا الترتيب والصقها: المادة، المعلم، التاريخ، الفترة. التاريخ هجري أو ميلادي، ويمكن ترك أي عمود بعد المادة فارغًا.</p>
+    return `<h2>إضافة مواد صف كامل</h2><p>انسخ الأعمدة من Excel بهذا الترتيب والصقها: المادة، المعلم، التاريخ، الفترة، الوقت. التاريخ هجري أو ميلادي، ويمكن ترك أي عمود بعد المادة فارغًا.</p>
     <form data-f="bulk"><label>الصف<select name="grade" id="f-grade">${SEC[V.sec].grades.map(g => `<option ${g === V.grade ? 'selected' : ''}>${g}</option>`).join('')}</select></label>
     <label>المسار (اختياري)<input name="track" id="f-track" maxlength="60"></label>
     <label>المواد، كل مادة في سطر<textarea name="rows" id="f-rows" rows="9" required>${SEC[V.sec].subjects.join('\n')}</textarea></label><p class="small">القائمة المكتوبة مقترحة؛ عدّلها حسب خطة مدرستك.</p><p class="err" id="bulkerr"></p><button class="btn">إضافة المواد</button></form>`;
@@ -339,15 +340,16 @@ document.addEventListener('submit', async ev => {
   ev.preventDefault();
   const f = ev.target, v = Object.fromEntries(new FormData(f)), k = f.dataset.f;
   if (k === 'exam') {
-    const e = { section: f.dataset.sec, subject: v.subject.trim(), grade: v.grade, track: v.track.trim(), teacher: v.teacher.trim(), date: v.date, period: +v.period };
+    const e = { section: f.dataset.sec, subject: v.subject.trim(), grade: v.grade, track: v.track.trim(), teacher: v.teacher.trim(), date: v.date, period: +v.period, time: v.time.trim() };
     if (f.dataset.id) e.id = f.dataset.id;
     if (await run(() => store.saveExams([e]), 'حُفظت المادة')) closeDlg();
   } else if (k === 'bulk') {
-    const bad = [], list = v.rows.split(/\r?\n/).map(r => r.split('\t').map(c => c.trim())).filter(c => c[0]).map(([subject, teacher = '', d = '', per = ''], i) => {
+    const bad = [], list = v.rows.split(/\r?\n/).map(r => r.split(/\t|\|/).map(c => c.trim())).filter(c => c[0]).map(([subject, teacher = '', d = '', per = '', time = '', grade = ''], i) => {
       const date = parseDate(d); if (d && !date) bad.push(`السطر ${i + 1}: «${d}»`);
-      return { section: V.sec, grade: v.grade, track: v.track.trim(), subject: subject.slice(0, 80), teacher: teacher.slice(0, 80), date, period: /2|٢|ثاني/.test(per) ? 2 : 1 };
+      const g = grade || v.grade; if (!SEC[V.sec].grades.includes(g)) bad.push(`السطر ${i + 1}: صف غير معروف «${grade}»`);
+      return { section: V.sec, time: time.slice(0, 20), grade: g, track: v.track.trim(), subject: subject.slice(0, 80), teacher: teacher.slice(0, 80), date, period: /2|٢|ثاني/.test(per) ? 2 : 1 };
     });
-    if (bad.length) { $('#bulkerr').textContent = `تاريخ غير مفهوم في ${bad.join('، ')}. اكتبه مثل 1448/7/20 أو 2026/12/29.`; return; }
+    if (bad.length) { $('#bulkerr').textContent = `راجع ${bad.join('، ')}. اكتب التاريخ مثل 1448/7/20 أو 2026/12/29.`; return; }
     if (await run(() => store.saveExams(list), `أُضيفت ${nExams(list.length)}`)) closeDlg();
   } else if (k === 'lib') {
     const key = f.dataset.k, L = libOf(key), lines = v.rows.split(/\r?\n/).filter(x => x.trim()), out = lines.map(x => L.in(x.split(/\t|\|/).map(c => c.trim()))), bad = out.findIndex(x => !x);

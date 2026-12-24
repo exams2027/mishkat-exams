@@ -55,7 +55,7 @@ small{display:block;font-size:14px;color:var(--soft);font-weight:400}
 .log time{font-size:14px;color:var(--soft);white-space:nowrap}
 .day{margin-top:14px}.dayname{font-size:24px;font-weight:800;line-height:1.3;border-top:5px solid var(--field);padding:10px 0 8px}
 .slot{display:block;width:100%;text-align:start;padding:9px 0;border-top:1px solid var(--line)}.slot:hover b{text-decoration:underline}
-.bar14{display:block;height:5px;background:#e6ebe8;border-radius:9px;margin-top:6px;overflow:hidden}.bar14 i{display:block;height:100%;background:var(--field)}
+.time{text-align:start;direction:ltr;unicode-bidi:isolate;display:inline-block;font-weight:700;color:var(--ink)}.bar14{display:block;height:5px;background:#e6ebe8;border-radius:9px;margin-top:6px;overflow:hidden}.bar14 i{display:block;height:100%;background:var(--field)}
 .days{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:24px 36px}.istoday .dayname{background:var(--sun);border-color:var(--sun);padding-inline:12px}
 .sheethead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .trow{display:grid;grid-template-columns:260px 1fr 170px;gap:20px;align-items:center;width:100%;text-align:start;padding:9px 6px;border-bottom:1px solid var(--line)}button.trow:hover{background:#f3f6f4}
