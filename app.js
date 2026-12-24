@@ -1,0 +1,313 @@
+'use strict';
+/* المحطات الأربع عشرة بنص المخطط وألوانه */
+const ST = [
+  ['تكليف', 'تكليف المعلم بوضع الأسئلة', '#1b7fc0'],
+  ['استلام الأسئلة', 'استلام الأسئلة من قبل المعلم', '#17939b'],
+  ['تصوير', 'تصوير الاختبار من قبل المعلم ووضعه في الخزنة (مدير المدرسة)', '#0b8a5f'],
+  ['فتح', 'فتح مظاريف (الأسئلة) في الوقت المحدد', '#3a9b45'],
+  ['توزيع', 'تجهيز الأسئلة لتوزيعها في الوقت المحدد', '#6aa33a'],
+  ['استلام من الملاحظين', 'استلام أوراق الإجابات كاملة من الملاحظين', '#a8860a'],
+  ['تسليم', 'تسليم أوراق الإجابات كاملة للجنة التصحيح', '#dd841f'],
+  ['استلام من التصحيح', 'استلام أوراق الإجابات كاملة من لجنة التصحيح', '#dd5a3a'],
+  ['رصد', 'رصد درجات المادة في نور', '#d94a6a'],
+  ['التدقيق', 'تدقيق أوراق الإجابة من قبل لجنة التدقيق', '#c84a80'],
+  ['المطابقة', 'مطابقة كشوفات الرصد من الحاسب الآلي مع أوراق الإجابة', '#a04fa8'],
+  ['مراجعة', 'مراجعة الطلاب الأوائل من قبل الموجه الطلابي', '#6a68c0'],
+  ['النتائج', 'التأكد من إدخال جميع درجات المواد', '#3f7fc0'],
+  ['إغلاق', 'التأكد من إغلاق الدرجات بنور', '#1f5fa8']
+];
+const SEC = {
+  mid: { name: 'المتوسط', grades: ['الأول المتوسط', 'الثاني المتوسط', 'الثالث المتوسط'], subjects: ['القرآن الكريم والدراسات الإسلامية', 'لغتي الخالدة', 'الرياضيات', 'العلوم', 'الدراسات الاجتماعية', 'اللغة الإنجليزية', 'المهارات الرقمية'] },
+  sec: { name: 'الثانوي', grades: ['الأول الثانوي', 'الثاني الثانوي', 'الثالث الثانوي'], subjects: ['القرآن الكريم وتفسيره', 'الرياضيات', 'الكفايات اللغوية', 'اللغة الإنجليزية', 'الفيزياء', 'الكيمياء', 'الأحياء', 'التقنية الرقمية'] }
+};
+const TABS = [['wheel', 'عجلة السير'], ['tracks', 'خطوط المواد'], ['dates', 'الجدول'], ['log', 'سجل الحركة']];
+const ROLES = { admin: 'مدير المنصة', editor: 'يعتمد الخطوات', viewer: 'مشاهدة فقط' };
+const PREVIEW = !!window.PREVIEW;
+
+const V = { sec: '', tab: 'wheel', grade: '', show: false, dlg: null };
+const $ = s => document.querySelector(s);
+const h = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const col = n => ST[n - 1][2];
+const examsOf = sec => S.exams.filter(e => e.section === sec);
+const pct = list => list.length ? Math.round(list.reduce((a, e) => a + doneCount(e), 0) / (list.length * 14) * 100) : 0;
+const dueOf = e => { const n = doneCount(e); return n < 14 && e.date ? addDays(e.date, Number(S.settings.offsets[n]) || 0) : ''; };
+const isLate = e => { const d = dueOf(e); return !!d && d < today(); };
+const canEdit = sec => S.me && (S.me.role === 'admin' || (S.me.role === 'editor' && ['all', sec].includes(S.me.section)));
+const isAdmin = () => S.me && S.me.role === 'admin';
+const count = (n, one, two, few, many) => n === 0 ? `لا ${many}` : n === 1 ? one : n === 2 ? two : n <= 10 ? `${n} ${few}` : `${n} ${many}`;
+const nLate = n => n === 1 ? 'مادة واحدة متأخرة' : n === 2 ? 'مادتان متأخرتان' : `${nExams(n)} متأخرة`;
+const nExams = n => n === 0 ? 'لا مواد' : count(n, 'مادة واحدة', 'مادتان', 'مواد', 'مادة');
+
+/* ---------- التواريخ ---------- */
+const fmt = (o, loc) => { const f = new Intl.DateTimeFormat(loc, o); return s => f.format(fromIso(s)); };
+const HJ = 'ar-SA-u-ca-islamic-umalqura-nu-latn', GR = 'ar-SA-u-ca-gregory-nu-latn';
+const hij = fmt({ day: 'numeric', month: 'long' }, HJ), greg = fmt({ day: 'numeric', month: 'long' }, GR), wday = fmt({ weekday: 'long' }, GR);
+const stamp = ms => new Intl.DateTimeFormat(GR, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(ms);
+let hijriMap;
+function parseDate(txt) {
+  const t = String(txt || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d/.-]/g, '');
+  const p = t.split(/[/.-]/).filter(Boolean).map(Number);
+  if (p.length !== 3) return '';
+  if (p[0] < 1000) p.reverse();
+  const [y, m, d] = p;
+  if (y >= 1440 && y < 1500) {
+    if (!hijriMap) {
+      hijriMap = {};
+      const f = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { year: 'numeric', month: 'numeric', day: 'numeric' });
+      const c = new Date(); c.setHours(12, 0, 0, 0); c.setDate(c.getDate() - 500);
+      for (let i = 0; i < 1100; i++, c.setDate(c.getDate() + 1)) {
+        const q = {}; f.formatToParts(c).forEach(x => q[x.type] = parseInt(x.value, 10));
+        hijriMap[`${q.year}-${q.month}-${q.day}`] = iso(c);
+      }
+    }
+    return hijriMap[`${y}-${m}-${d}`] || '';
+  }
+  const g = new Date(y, m - 1, d);
+  return y > 2000 && g.getMonth() === m - 1 && g.getDate() === d ? iso(g) : '';
+}
+
+/* ---------- الشاشات ---------- */
+function paint() {
+  const app = $('#app');
+  if (V.sec && !SEC[V.sec]) V.sec = '';
+  document.body.className = [V.sec || 'home', V.show ? 'show' : '', PREVIEW ? 'preview' : ''].join(' ');
+  if (!S.ready) return;
+  const keep = tokenSpots(), y = scrollY;
+  app.innerHTML = !S.me ? gate() : V.sec ? section() : home();
+  if (S.me && V.sec) moveTokens(keep);
+  scrollTo(0, y);
+  if (V.dlg) openDlg();
+}
+function gate() {
+  const msg = S.denied
+    ? `<h1>حسابك غير مضاف بعد</h1><p>اطلب من مدير المنصة إضافة بريدك: <b dir="ltr">${h(S.user.email)}</b></p><button class="btn" data-a="out">الدخول بحساب آخر</button>`
+    : `<h1>متابعة اختبارات ${h(DEFAULTS.term)}</h1><p>الدخول لمنسوبي المدرسة المضافين في المنصة.</p><button class="btn" data-a="in">الدخول بحساب Google</button>`;
+  return `<main class="gate">${sun()}<div class="gatebox"><img src="assets/logo.png" alt="شعار مجموعة المشكاة التعليمية">${msg}${S.error ? `<p class="err">${h(S.error)}</p>` : ''}</div></main>`;
+}
+/* شمس الشاشة الرئيسة: 14 شعاعًا لكل قسم، طول الشعاع = نسبة المواد التي عبرت المحطة */
+function sun() {
+  let out = '';
+  [['mid', 1], ['sec', -1]].forEach(([sec, side]) => {
+    const list = examsOf(sec);
+    ST.forEach((s, i) => {
+      const a = (-81 + i * 162 / 13) * Math.PI / 180, x = Math.cos(a) * side, y = Math.sin(a);
+      const p = list.length ? list.filter(e => doneCount(e) > i).length / list.length : 0, R = 130, L = 190;
+      const wedge = (r2, cls) => { const w1 = 9, w2 = 9 + (r2 - R) * .075; return `<path class="${cls}" d="M${x * R - y * w1} ${y * R + x * w1}L${x * r2 - y * w2} ${y * r2 + x * w2}L${x * r2 + y * w2} ${y * r2 - x * w2}L${x * R + y * w1} ${y * R - x * w1}Z"/>`; };
+      out += wedge(R + L, 'ray0') + (p ? wedge(R + L * p, 'ray1') : '');
+    });
+  });
+  return `<svg class="sun" viewBox="-330 -330 660 660" aria-hidden="true">${out}</svg>`;
+}
+function home() {
+  const panel = sec => {
+    const l = examsOf(sec), late = l.filter(isLate).length, fin = l.filter(e => doneCount(e) === 14).length;
+    return `<button class="panel p-${sec}" data-a="go" data-sec="${sec}"><span class="ptext"><span class="pname">${SEC[sec].name}</span><span class="ppct" dir="ltr"><b>${pct(l)}</b>%</span>
+      <span class="pline">${l.length ? `أُغلقت درجات ${fin} من ${nExams(l.length)}` : 'لم تُضف المواد بعد'}</span>${late ? `<span class="late">${nLate(late)}</span>` : ''}</span></button>`;
+  };
+  return `${demoBar()}<main class="homewrap"><header class="hometop"><div><h1>متابعة اختبارات ${h(S.settings.term)} ${h(S.settings.year)}هـ</h1><p>${h(S.settings.school)}</p></div>${tools()}</header>
+    <div class="gates">${panel('mid')}${panel('sec')}${sun()}<div class="disc"><img src="assets/logo.png" alt="شعار مجموعة المشكاة التعليمية"></div></div></main>`;
+}
+const demoBar = () => LIVE ? '' : `<p class="demo">نسخة عرض: المواد والمعلمون والتواريخ هنا تجريبية، والتعديل يُحفظ على جهازك فقط. <button data-a="reset">إعادة البيانات</button></p>`;
+const tools = () => `<nav class="tools" aria-label="أدوات">${isAdmin() ? '<button data-a="admin">الإدارة</button>' : ''}<button data-a="show">شاشة العرض</button>${LIVE ? `<button data-a="out" title="${h(S.user.email)}">خروج</button>` : ''}</nav>`;
+
+function section() {
+  const sec = V.sec, all = examsOf(sec), list = all.filter(e => !V.grade || e.grade === V.grade);
+  const late = list.filter(isLate).length, steps = list.reduce((a, e) => a + doneCount(e), 0);
+  const other = sec === 'mid' ? 'sec' : 'mid';
+  const body = !all.length ? empty() : V.tab === 'wheel' || V.show ? '' : `<main class="sheet">${{ tracks, dates, log: logView }[V.tab](list)}</main>`;
+  return `${demoBar()}<header class="bar"><button class="brand" data-a="home" aria-label="الشاشة الرئيسة"><img src="assets/logo.png" alt=""><span>${h(S.settings.school)}</span></button>
+    <div class="swap" role="group" aria-label="القسم"><button aria-pressed="${sec === 'mid'}" data-a="go" data-sec="mid">المتوسط</button><button aria-pressed="${sec === 'sec'}" data-a="go" data-sec="sec">الثانوي</button></div>${tools()}</header>
+  <section class="field"><div class="fieldtop"><div><h1>${V.show ? `اختبارات القسم ${SEC[sec].name}` : `القسم ${SEC[sec].name}`}</h1>
+    <p>${all.length ? `أُنجزت ${steps} خطوة من ${list.length * 14}${late ? `، و<b class="late">${nLate(late)}</b>` : '، والسير في موعده'}` : `${h(S.settings.term)} ${h(S.settings.year)}هـ`}</p></div>
+    ${V.show ? `<div class="clock" id="clock"></div><button class="ghost" data-a="unshow">إنهاء العرض</button>` : `<div class="chips" role="group" aria-label="الصف"><button data-a="grade" data-g="" aria-pressed="${!V.grade}">كل الصفوف</button>${SEC[sec].grades.map(g => `<button data-a="grade" data-g="${h(g)}" aria-pressed="${V.grade === g}">${g.split(' ')[0]}</button>`).join('')}</div>`}</div>
+    ${V.show ? '' : `<nav class="tabs" aria-label="العرض">${TABS.map(([k, t]) => `<button data-a="tab" data-t="${k}" ${V.tab === k ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav>`}
+    ${all.length && (V.tab === 'wheel' || V.show) ? wheel(list) : ''}</section>
+  ${body}${all.length && V.tab === 'wheel' && !V.show ? `<main class="sheet two">${nowList(list)}${dayList(list)}</main>` : ''}
+  <footer class="foot"><span>${h(S.settings.school)}</span><span>مدير المدرسة ورئيس لجنة التحصيل الدراسي: ${h(S.settings.director)}</span></footer>`;
+}
+const empty = () => `<main class="sheet"><div class="empty"><h2>أضف مواد القسم ${SEC[V.sec].name} لتبدأ المتابعة</h2><p>الصق جدول الاختبارات من Excel دفعة واحدة، أو أضف مادة مادة.</p>${isAdmin() ? '<button class="btn" data-a="bulk">إضافة مواد صف كامل</button> <button class="btn line" data-a="new">إضافة مادة واحدة</button>' : '<p>إضافة المواد من صلاحية مدير المنصة.</p>'}</div></main>`;
+
+/* ---------- العجلة ---------- */
+const W = 1200, H = 760, CX = 600, CY = 380;
+const SPOTS = [[215, -308], [0, -316], [-215, -308], [-402, -205], [-505, -70], [-505, 74], [-402, 210], [-215, 308], [0, 316], [215, 308], [402, 210], [505, 74], [505, -70], [402, -205]];
+const spot = n => [CX + SPOTS[n - 1][0], CY + SPOTS[n - 1][1]];
+function wheel(list) {
+  const passed = ST.map((_, i) => list.filter(e => doneCount(e) > i).length);
+  const wait = ST.map((_, i) => list.filter(e => doneCount(e) === i));
+  const N = list.length || 1, p = pct(list), C = 2 * Math.PI * 146;
+  let rays = '', toks = '', cards = '';
+  ST.forEach((s, i) => {
+    const [x, y] = spot(i + 1), dx = x - CX, dy = y - CY, D = Math.hypot(dx, dy), ux = dx / D, uy = dy / D;
+    const R = 160, r2 = D - 30;
+    const wedge = (r, cls) => { const a = 8, b = 8 + (r - R) * .1, q = (rr, w) => `${(CX + ux * rr - uy * w).toFixed(1)} ${(CY + uy * rr + ux * w).toFixed(1)}`; return `<path class="${cls}" style="--c:${s[2]}" d="M${q(R, a)}L${q(r, b)}L${q(r, -b)}L${q(R, -a)}Z"/>`; };
+    rays += wedge(r2, 'ray0') + (passed[i] ? wedge(R + (r2 - R) * passed[i] / N, 'ray1') : '');
+    wait[i].slice(0, 6).forEach((e, k) => {
+      const rr = 178 + Math.floor(k / 2) * 25, w = (k % 2 ? 1 : -1) * (wait[i].length > 1 ? 10 : 0);
+      toks += `<g class="tok ${isLate(e) ? 'islate' : ''}" data-id="${h(e.id)}" data-x="${(CX + ux * rr - uy * w).toFixed(1)}" data-y="${(CY + uy * rr + ux * w).toFixed(1)}"><title>${h(e.subject)}، ${h(e.grade)}</title><path d="M-7 -9H3L7 -5V9H-7Z"/><path class="ln" d="M-4 -2H4M-4 2H4M-4 6H1"/></g>`;
+    });
+    const lt = wait[i].filter(isLate).length;
+    cards += `<button class="card" style="--c:${s[2]};left:${x / W * 100}%;top:${y / H * 100}%" data-a="station" data-n="${i + 1}"><i>${i + 1}</i><b>${s[0]}</b><span class="cdesc">${s[1]}</span><span class="cnum">عبرها ${passed[i]} من ${list.length}${lt ? ` <em>${lt} متأخرة</em>` : ''}</span></button>`;
+  });
+  return `<div class="wheel"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><g>${rays}</g><circle cx="${CX}" cy="${CY}" r="146" class="ring0"/><circle cx="${CX}" cy="${CY}" r="146" class="ring1" stroke-dasharray="${C * p / 100} ${C}" transform="rotate(-90 ${CX} ${CY}) scale(1 1)"/><circle cx="${CX}" cy="${CY}" r="134" fill="#fff"/><g>${toks}</g></svg>
+    <div class="core"><img src="assets/logo.png" alt=""><strong>${p}%</strong></div>${cards}</div>
+    <p class="hint">كل ورقة على الشعاع مادة تنتظر هذه المحطة، والورقة الصفراء متأخرة. طول الشعاع يبيّن كم مادة عبرت.</p>`;
+}
+const tokenSpots = () => { const m = {}; document.querySelectorAll('.tok').forEach(t => m[t.dataset.id] = t.style.transform); return m; };
+function moveTokens(old) {
+  const ts = [...document.querySelectorAll('.tok')], to = t => `translate(${t.dataset.x}px,${t.dataset.y}px)`;
+  ts.forEach(t => { t.style.transition = 'none'; t.style.transform = old[t.dataset.id] || to(t); });
+  if (ts.length) document.body.getBoundingClientRect();
+  ts.forEach(t => { t.style.transition = ''; t.style.transform = to(t); });
+}
+
+/* ---------- القوائم ---------- */
+const dueText = e => { const d = dueOf(e); if (!d) return 'بلا تاريخ'; const n = Math.round((fromIso(d) - fromIso(today())) / 864e5); return n < 0 ? `متأخرة ${count(-n, 'يومًا', 'يومين', 'أيام', 'يومًا')}` : n === 0 ? 'اليوم' : n === 1 ? 'غدًا' : `خلال ${count(n, '', 'يومين', 'أيام', 'يومًا')}`; };
+const place = e => `${h(e.grade)}${e.track ? `، ${h(e.track)}` : ''}`;
+function nowList(list) {
+  const l = list.filter(e => doneCount(e) < 14 && e.date).sort((a, b) => dueOf(a) < dueOf(b) ? -1 : dueOf(a) > dueOf(b) ? 1 : 0).slice(0, 7);
+  return `<section><h2>المطلوب الآن</h2>${l.length ? `<ul class="rows">${l.map(e => {
+    const n = doneCount(e) + 1;
+    return `<li><button class="rowmain" data-a="exam" data-id="${h(e.id)}"><i style="--c:${col(n)}">${n}</i><span><b>${h(e.subject)}</b><small>${place(e)}. ${ST[n - 1][1]}</small></span></button><span class="due ${isLate(e) ? 'late' : ''}">${dueText(e)}</span>${canEdit(e.section) ? `<button class="mini" data-a="ok" data-id="${h(e.id)}" data-n="${n}">اعتماد</button>` : ''}</li>`;
+  }).join('')}</ul>` : '<p class="quiet">لا خطوات معلّقة لها موعد.</p>'}</section>`;
+}
+function dayList(list) {
+  const day = list.map(e => e.date).filter(d => d && d >= today()).sort()[0];
+  const l = list.filter(e => e.date === day);
+  return `<section><h2>${!day ? 'الاختبار القادم' : day === today() ? 'اختبارات اليوم' : 'الاختبار القادم'}</h2>${!day ? '<p class="quiet">لا اختبارات قادمة في الجدول.</p>' : `<div class="day"><p class="dayname">${wday(day)}<small>${hij(day)}، ${greg(day)}</small></p>${l.map(e => `<button class="slot" data-a="exam" data-id="${h(e.id)}"><b>${h(e.subject)}</b><small>${place(e)}، الفترة ${e.period == 2 ? 'الثانية' : 'الأولى'}</small></button>`).join('')}</div>`}</section>`;
+}
+function tracks(list) {
+  return `<div class="sheethead"><h2>خط سير كل مادة</h2><div class="acts">${isAdmin() ? '<button class="btn" data-a="bulk">إضافة مواد صف</button><button class="btn line" data-a="new">إضافة مادة</button>' : ''}${PREVIEW ? '' : '<button class="btn line" data-a="print">طباعة التقرير</button>'}</div></div>
+  <p class="printhead">تقرير سير اختبارات القسم ${SEC[V.sec].name}، ${h(S.settings.term)} ${h(S.settings.year)}هـ. ${h(S.settings.school)}. ${hij(today())}</p>
+  <div class="trow thead" aria-hidden="true"><span></span><span class="track">${ST.map((s, i) => `<i style="--c:${s[2]}" class="on">${i + 1}</i>`).join('')}</span><span></span></div>
+  ${SEC[V.sec].grades.filter(g => !V.grade || g === V.grade).map(g => {
+    const l = list.filter(e => e.grade === g).sort(byDate); if (!l.length) return '';
+    return `<section class="grade"><h3>${g}<small>${pct(l)}%</small></h3>${l.map(e => { const n = doneCount(e); return `<button class="trow" data-a="exam" data-id="${h(e.id)}"><span class="tname"><b>${h(e.subject)}</b><small>${[h(e.track), h(e.teacher)].filter(Boolean).join('، ')}</small></span><span class="track" role="img" aria-label="أُنجز ${n} من 14">${ST.map((s, i) => `<i style="--c:${s[2]}" class="${i < n ? 'on' : i === n ? (isLate(e) ? 'nx bad' : 'nx') : ''}"></i>`).join('')}</span><span class="tnow">${n === 14 ? 'اكتملت' : ST[n][0]}${isLate(e) ? `<small class="late">${dueText(e)}</small>` : ''}</span></button>`; }).join('')}</section>`;
+  }).join('')}
+  <p class="sign">مدير المدرسة ورئيس لجنة التحصيل الدراسي<br><b>${h(S.settings.director)}</b><br>التوقيع: ............................</p>`;
+}
+const byDate = (a, b) => (a.date || '9').localeCompare(b.date || '9') || a.period - b.period;
+function dates(list) {
+  const days = [...new Set(list.map(e => e.date || ''))].sort((a, b) => (a || '9').localeCompare(b || '9'));
+  return `<div class="sheethead"><h2>جدول الاختبارات</h2></div><div class="days">${days.map(d => `<section class="day ${d === today() ? 'istoday' : ''}"><p class="dayname">${d ? wday(d) : 'بلا تاريخ'}${d ? `<small>${hij(d)}، ${greg(d)}</small>` : ''}</p>${list.filter(e => (e.date || '') === d).sort(byDate).map(e => `<button class="slot" data-a="exam" data-id="${h(e.id)}"><b>${h(e.subject)}</b><small>${place(e)}، الفترة ${e.period == 2 ? 'الثانية' : 'الأولى'}</small><span class="bar14"><i style="width:${doneCount(e) / 14 * 100}%"></i></span></button>`).join('')}</section>`).join('')}</div>`;
+}
+function logView(list) {
+  const ids = new Set(list.map(e => e.id));
+  const l = S.log.filter(x => x.section === V.sec && ids.has(x.examId)).sort((a, b) => b.at - a.at).slice(0, 80);
+  return `<div class="sheethead"><h2>آخر الحركات</h2></div>${l.length ? `<ul class="rows log">${l.map(x => `<li><i style="--c:${col(x.step)}">${x.step}</i><span><b>${h(x.by)}</b> ${x.action === 'undo' ? 'تراجع عن' : 'اعتمد'} «${ST[x.step - 1][0]}» لمادة ${h(x.subject)}<small>${h(x.grade)}</small></span><time>${stamp(x.at)}</time></li>`).join('')}</ul>` : '<p class="quiet">تظهر هنا كل خطوة يعتمدها الفريق، باسم من اعتمدها ووقتها.</p>'}`;
+}
+
+/* ---------- النوافذ ---------- */
+const D = {
+  station({ n }) {
+    const l = examsOf(V.sec).filter(e => (!V.grade || e.grade === V.grade) && doneCount(e) === n - 1).sort(byDate);
+    return `<header style="--c:${col(n)}"><i>${n}</i><div><h2>${ST[n - 1][0]}</h2><p>${ST[n - 1][1]}</p></div></header><h3>${l.length ? `تنتظر هنا ${nExams(l.length)}` : 'لا مادة تنتظر هذه المحطة'}</h3><ul class="rows">${l.map(e => `<li><button class="rowmain" data-a="exam" data-id="${h(e.id)}"><span><b>${h(e.subject)}</b><small>${place(e)}</small></span></button><span class="due ${isLate(e) ? 'late' : ''}">${dueText(e)}</span>${canEdit(e.section) ? `<button class="mini" data-a="ok" data-id="${h(e.id)}" data-n="${n}">اعتماد</button>` : ''}</li>`).join('')}</ul>`;
+  },
+  exam({ id, ask }) {
+    const e = S.exams.find(x => x.id === id); if (!e) return '<p>حُذفت هذه المادة.</p>';
+    const n = doneCount(e), ed = canEdit(e.section);
+    return `<header style="--c:${n < 14 ? col(n + 1) : col(14)}"><i>${n < 14 ? n + 1 : 14}</i><div><h2>${h(e.subject)}</h2><p>${place(e)}${e.teacher ? `، ${h(e.teacher)}` : ''}${e.date ? `<br>${wday(e.date)} ${hij(e.date)}، ${greg(e.date)}` : ''}</p></div></header>
+    ${n === 14 ? '<p class="done">اكتمل سير هذه المادة وأُغلقت درجاتها في نور.</p>' : `<div class="next"><p>الخطوة التالية${isLate(e) ? ` <span class="late">${dueText(e)}</span>` : ''}</p><strong>${ST[n][1]}</strong>${ed ? `<label>ملاحظة (اختيارية)<input id="f-note" maxlength="200" autocomplete="off"></label><button class="btn" data-a="ok" data-id="${h(id)}" data-n="${n + 1}" data-note="1">اعتماد «${ST[n][0]}»</button>` : ''}</div>`}
+    <ol class="steps">${ST.map((s, i) => { const st = e.steps && e.steps[i + 1]; return `<li class="${i < n ? 'on' : ''}" style="--c:${s[2]}"><i>${i + 1}</i><span>${s[1]}${i < n && st ? `<small>${h(st.by)}، ${stamp(st.at)}${st.note ? `<br>${h(st.note)}` : ''}</small>` : ''}</span>${ed && i === n - 1 ? `<button class="mini line" data-a="undo" data-id="${h(id)}" data-n="${i + 1}">تراجع</button>` : ed && i > n ? `<button class="mini line" data-a="ok" data-id="${h(id)}" data-n="${i + 1}">اعتماد حتى هنا</button>` : ''}</li>`; }).join('')}</ol>
+    ${isAdmin() ? `<div class="acts">${ask ? `<span>حذف المادة وكل خطواتها نهائيًا؟</span><button class="btn bad" data-a="del" data-id="${h(id)}">حذف نهائي</button><button class="btn line" data-a="exam" data-id="${h(id)}">إبقاء المادة</button>` : `<button class="btn line" data-a="edit" data-id="${h(id)}">تعديل البيانات</button><button class="btn line" data-a="askdel" data-id="${h(id)}">حذف المادة</button>`}</div>` : ''}`;
+  },
+  edit({ id }) {
+    const e = S.exams.find(x => x.id === id) || { section: V.sec, grade: V.grade, subject: '', teacher: '', track: '', date: '', period: 1 };
+    return `<h2>${id ? 'تعديل بيانات المادة' : `إضافة مادة للقسم ${SEC[e.section].name}`}</h2><form data-f="exam" data-id="${h(id || '')}" data-sec="${e.section}">
+    <label>المادة<input name="subject" id="f-subject" required maxlength="80" value="${h(e.subject)}"></label>
+    <label>الصف<select name="grade" id="f-grade">${SEC[e.section].grades.map(g => `<option ${g === e.grade ? 'selected' : ''}>${g}</option>`).join('')}</select></label>
+    <label>المسار أو الفصل (اختياري)<input name="track" id="f-track" maxlength="60" value="${h(e.track)}"></label>
+    <label>المعلم<input name="teacher" id="f-teacher" maxlength="80" value="${h(e.teacher)}"></label>
+    <label>تاريخ الاختبار (ميلادي)<input type="date" name="date" id="f-date" value="${h(e.date)}"></label>
+    <label>الفترة<select name="period" id="f-period"><option value="1">الأولى</option><option value="2" ${e.period == 2 ? 'selected' : ''}>الثانية</option></select></label>
+    <button class="btn">حفظ المادة</button></form>`;
+  },
+  bulk() {
+    return `<h2>إضافة مواد صف كامل</h2><p>انسخ الأعمدة من Excel بهذا الترتيب والصقها: المادة، المعلم، التاريخ، الفترة. التاريخ هجري أو ميلادي، ويمكن ترك أي عمود بعد المادة فارغًا.</p>
+    <form data-f="bulk"><label>الصف<select name="grade" id="f-grade">${SEC[V.sec].grades.map(g => `<option ${g === V.grade ? 'selected' : ''}>${g}</option>`).join('')}</select></label>
+    <label>المسار (اختياري)<input name="track" id="f-track" maxlength="60"></label>
+    <label>المواد، كل مادة في سطر<textarea name="rows" id="f-rows" rows="9" required>${SEC[V.sec].subjects.join('\n')}</textarea></label><p class="small">القائمة المكتوبة مقترحة؛ عدّلها حسب خطة مدرستك.</p><p class="err" id="bulkerr"></p><button class="btn">إضافة المواد</button></form>`;
+  },
+  admin() {
+    const s = S.settings;
+    return `<h2>الإدارة</h2>
+    ${LIVE ? `<h3>فريق المتابعة</h3><ul class="rows">${S.members.map(m => `<li><span><b>${h(m.name || m.email)}</b><small dir="ltr">${h(m.email)}</small><small>${ROLES[m.role] || ''}، ${m.section === 'all' ? 'القسمان' : (SEC[m.section] || {}).name || ''}</small></span><button class="mini line" data-a="rmmember" data-id="${h(m.email)}">إزالة</button></li>`).join('')}</ul>` : '<h3>إضافة عضو</h3><p class="small">في نسخة العرض لا يوجد دخول حقيقي؛ هذه الأسماء للتجربة.</p>'}
+    <form data-f="member" class="grid"><label>الاسم<input name="name" id="m-name" required maxlength="80"></label><label>بريد Google<input name="email" id="m-email" type="email" dir="ltr" required></label>
+    <label>الصلاحية<select name="role" id="m-role"><option value="editor">يعتمد الخطوات</option><option value="viewer">مشاهدة فقط</option><option value="admin">مدير المنصة</option></select></label><label>القسم<select name="section" id="m-sec"><option value="all">القسمان</option><option value="mid">المتوسط</option><option value="sec">الثانوي</option></select></label><button class="btn">إضافة العضو</button></form>
+    <h3>بيانات المدرسة</h3><form data-f="settings" class="grid"><label>اسم المدرسة<input name="school" id="s-school" required value="${h(s.school)}"></label><label>مدير المدرسة<input name="director" id="s-dir" value="${h(s.director)}"></label><label>الفصل الدراسي<input name="term" id="s-term" value="${h(s.term)}"></label><label>العام الهجري<input name="year" id="s-year" value="${h(s.year)}"></label>
+    <fieldset><legend>موعد كل خطوة بالأيام من يوم الاختبار</legend><p class="small">السالب قبل الاختبار، والصفر يوم الاختبار، والموجب بعده. عليه تُحسب المواد المتأخرة.</p><div class="offs">${ST.map((t, i) => `<label style="--c:${t[2]}">${i + 1}. ${t[0]}<input type="number" name="o${i}" id="s-o${i}" min="-60" max="60" required value="${Number(s.offsets[i])}"></label>`).join('')}</div></fieldset><button class="btn">حفظ البيانات</button></form>`;
+  }
+};
+function openDlg() {
+  const d = $('#dlg'), typing = d.open && d.querySelector('form') && d.dataset.k === JSON.stringify(V.dlg);
+  if (typing) return; // لا نمسح ما يكتبه المستخدم عند وصول تحديث
+  const note = $('#f-note'), same = d.dataset.k === JSON.stringify(V.dlg), was = same && note ? note.value : '', foc = same && document.activeElement === note, top = same ? d.scrollTop : 0;
+  d.innerHTML = `<button class="x" data-a="close" aria-label="إغلاق">✕</button>${D[V.dlg.k](V.dlg)}`;
+  d.dataset.k = JSON.stringify(V.dlg);
+  if (was && $('#f-note')) { $('#f-note').value = was; if (foc) $('#f-note').focus(); }
+  if (!d.open) d.showModal();
+  d.scrollTop = top;
+}
+const dlg = v => { V.dlg = v; openDlg(); };
+const closeDlg = () => { V.dlg = null; const d = $('#dlg'); d.dataset.k = ''; if (d.open) d.close(); };
+const TOAST = $('#toast');
+let tt; const toast = (m, bad) => { const t = TOAST, d = $('#dlg'); (d.open ? d : document.body).append(t); t.textContent = m; t.className = bad ? 'on bad' : 'on'; clearTimeout(tt); tt = setTimeout(() => t.className = '', bad ? 6000 : 3000); };
+let busy = false;
+async function run(fn, okMsg) {
+  if (busy) return false; busy = true;
+  try { await fn(); if (okMsg) toast(okMsg); return true; } catch (e) { console.error(e); toast(errText(e), true); return false; } finally { busy = false; }
+}
+
+/* ---------- الأفعال ---------- */
+const route = () => { V.sec = location.hash.includes('sec') ? 'sec' : location.hash.includes('mid') ? 'mid' : ''; const t = location.hash.split('-')[1]; V.tab = TABS.some(x => x[0] === t) ? t : 'wheel'; };
+const nav = (sec, tab) => { if (sec !== V.sec) V.grade = ''; V.sec = sec; V.tab = tab || 'wheel'; try { history.replaceState(null, '', sec ? `#${sec}-${V.tab}` : '#home'); } catch (_) { /* تجاهل */ } paint(); };
+let tick;
+function show(on) {
+  V.show = on; clearInterval(tick); closeDlg();
+  if (on) {
+    if (!V.sec) V.sec = 'mid';
+    V.grade = '';
+    try { document.documentElement.requestFullscreen?.()?.catch(() => {}); } catch (_) { /* تجاهل */ }
+    let n = 0; const clock = () => { const c = $('#clock'); if (c) c.textContent = new Intl.DateTimeFormat(GR, { hour: 'numeric', minute: '2-digit' }).format(new Date()); };
+    tick = setInterval(() => { if (++n % 20 === 0) { V.sec = V.sec === 'mid' ? 'sec' : 'mid'; paint(); } clock(); }, 1000);
+    paint(); clock();
+  } else { if (document.fullscreenElement) document.exitFullscreen(); paint(); }
+}
+const ACT = {
+  go: d => { nav(d.sec, V.sec ? V.tab : 'wheel'); scrollTo(0, 0); }, home: () => nav(''), tab: d => nav(V.sec, d.t), grade: d => { V.grade = d.g; paint(); },
+  station: d => dlg({ k: 'station', n: +d.n }), exam: d => dlg({ k: 'exam', id: d.id }), askdel: d => dlg({ k: 'exam', id: d.id, ask: 1 }),
+  edit: d => dlg({ k: 'edit', id: d.id }), new: () => dlg({ k: 'edit' }), bulk: () => dlg({ k: 'bulk' }), admin: () => dlg({ k: 'admin' }), close: closeDlg,
+  ok: d => { const e = S.exams.find(x => x.id === d.id), n = +d.n, note = d.note ? $('#f-note').value.trim() : ''; if (d.note) $('#f-note').value = ''; return run(() => store.setSteps(d.id, doneCount(e) + 1, n, true, note), n === 14 ? `اكتمل سير مادة ${e.subject}` : `اعتُمدت «${ST[n - 1][0]}» لمادة ${e.subject}`); },
+  undo: d => run(() => store.setSteps(d.id, +d.n, +d.n, false, ''), 'تم التراجع عن الخطوة'),
+  del: d => run(() => store.removeExam(d.id), 'حُذفت المادة').then(ok => ok && closeDlg()),
+  rmmember: d => run(() => store.removeMember(d.id), 'أُزيل العضو').then(ok => { if (ok) { $('#dlg').dataset.k = ''; dlg({ k: 'admin' }); } }),
+  print: () => window.print(), show: () => show(true), unshow: () => show(false),
+  reset: () => run(() => store.reset(), 'عادت البيانات التجريبية'), in: () => run(() => store.signIn()), out: () => run(() => store.signOut())
+};
+document.addEventListener('click', ev => { const b = ev.target.closest('[data-a]'); if (b) ACT[b.dataset.a](b.dataset); else if (ev.target === $('#dlg')) { if (!$('#dlg').querySelector('form')) closeDlg(); } });
+$('#dlg').addEventListener('close', () => { V.dlg = null; $('#dlg').dataset.k = ''; document.body.append(TOAST); });
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && V.show) show(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && V.show) show(false); });
+addEventListener('hashchange', () => { route(); paint(); });
+document.addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const f = ev.target, v = Object.fromEntries(new FormData(f)), k = f.dataset.f;
+  if (k === 'exam') {
+    const e = { section: f.dataset.sec, subject: v.subject.trim(), grade: v.grade, track: v.track.trim(), teacher: v.teacher.trim(), date: v.date, period: +v.period };
+    if (f.dataset.id) e.id = f.dataset.id;
+    if (await run(() => store.saveExams([e]), 'حُفظت المادة')) closeDlg();
+  } else if (k === 'bulk') {
+    const bad = [], list = v.rows.split(/\r?\n/).map(r => r.split('\t').map(c => c.trim())).filter(c => c[0]).map(([subject, teacher = '', d = '', per = ''], i) => {
+      const date = parseDate(d); if (d && !date) bad.push(`السطر ${i + 1}: «${d}»`);
+      return { section: V.sec, grade: v.grade, track: v.track.trim(), subject: subject.slice(0, 80), teacher: teacher.slice(0, 80), date, period: /2|٢|ثاني/.test(per) ? 2 : 1 };
+    });
+    if (bad.length) { $('#bulkerr').textContent = `تاريخ غير مفهوم في ${bad.join('، ')}. اكتبه مثل 1448/7/20 أو 2026/12/29.`; return; }
+    if (await run(() => store.saveExams(list), `أُضيفت ${nExams(list.length)}`)) closeDlg();
+  } else if (k === 'member') {
+    if (await run(() => store.saveMember({ ...v, email: v.email.trim().toLowerCase() }), 'أُضيف العضو')) setTimeout(() => { $('#dlg').dataset.k = ''; dlg({ k: 'admin' }); }, 300);
+  } else if (k === 'settings') {
+    const { school, director, term, year } = v;
+    if (await run(() => store.saveSettings({ school, director, term, year, offsets: ST.map((_, i) => +v['o' + i]) }), 'حُفظت البيانات')) closeDlg();
+  }
+});
+route();
+store.start(paint).catch(e => { console.error(e); S.ready = true; S.error = errText(e); paint(); });

@@ -1,0 +1,35 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null && request.auth.token.email_verified == true; }
+    function mail() { return request.auth.token.email.lower(); }
+    function owner() { return signed() && mail() == 'creatorvisual2030@gmail.com'; }
+    function listed() { return signed() && exists(/databases/$(database)/documents/members/$(mail())); }
+    function me() { return get(/databases/$(database)/documents/members/$(mail())).data; }
+    function member() { return owner() || listed(); }
+    function admin() { return owner() || (listed() && me().role == 'admin'); }
+    function editor(sec) {
+      return admin() || (listed() && me().role == 'editor' && me().section in ['all', sec]);
+    }
+
+    match /exams/{id} {
+      allow read: if member();
+      allow create, delete: if admin();
+      allow update: if admin() || (editor(resource.data.section)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['steps', 'updatedAt']));
+    }
+    match /members/{id} {
+      allow get: if signed() && (mail() == id || admin());
+      allow list, write: if admin();
+    }
+    match /settings/{id} {
+      allow read: if member();
+      allow write: if admin();
+    }
+    match /log/{id} {
+      allow read: if member();
+      allow create: if editor(request.resource.data.section) && request.resource.data.email == mail();
+      allow update, delete: if false;
+    }
+  }
+}
