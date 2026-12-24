@@ -24,7 +24,7 @@ const TABS = [['wheel', 'لوحة المتابعة'], ['tracks', 'تفاصيل �
 const ROLES = { admin: 'مدير المنصة', editor: 'يعتمد الخطوات', viewer: 'مشاهدة فقط' };
 const PREVIEW = !!window.PREVIEW;
 
-const V = { sec: '', tab: 'wheel', grade: '', show: false, dlg: null };
+const V = { fresh: true, sec: '', tab: 'wheel', grade: '', show: false, dlg: null };
 const $ = s => document.querySelector(s);
 const h = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const col = n => ST[n - 1][2];
@@ -70,55 +70,72 @@ function parseDate(txt) {
 function paint() {
   const app = $('#app');
   if (V.sec && !SEC[V.sec]) V.sec = '';
-  document.body.className = [V.sec || 'home', V.show ? 'show' : '', PREVIEW ? 'preview' : ''].join(' ');
   if (!S.ready) return;
+  const fresh = V.fresh; V.fresh = false;
+  document.body.className = [S.me ? V.sec || 'home' : 'login', V.show ? 'show' : '', PREVIEW ? 'preview' : '', fresh ? 'fresh' : ''].join(' ');
   const keep = tokenSpots(), y = scrollY;
   app.innerHTML = !S.me ? gate() : V.sec ? section() : home();
   if (S.me && V.sec) moveTokens(keep);
-  scrollTo(0, y);
+  if (V.sec === 'sec' || V.sec === 'mid') document.querySelectorAll('.card').forEach(c => c.classList.toggle('busy', +c.dataset.w > 0));
+  scrollTo(0, y); FX.after(fresh);
   if (V.dlg) openDlg();
 }
 function gate() {
   const msg = S.denied
     ? `<h1>حسابك غير مضاف بعد</h1><p>اطلب من مدير المنصة إضافة بريدك: <b dir="ltr">${h(S.user.email)}</b></p><button class="btn" data-a="out">الدخول بحساب آخر</button>`
     : `<h1>متابعة اختبارات ${h(DEFAULTS.term)}</h1><p>الدخول لمنسوبي المدرسة المضافين في المنصة.</p><button class="btn" data-a="in">الدخول بحساب Google</button>`;
-  return `<main class="gate">${sun()}<div class="gatebox"><img src="assets/logo.png?v=4" alt="شعار مجموعة المشكاة التعليمية">${msg}${S.error ? `<p class="err">${h(S.error)}</p>` : ''}</div></main>`;
+  return `<main class="gate">${orbit()}<div class="gatebox"><img src="assets/logo.png?v=4" alt="شعار مجموعة المشكاة التعليمية">${msg}${S.error ? `<p class="err">${h(S.error)}</p>` : ''}</div></main>`;
 }
-/* شمس الشاشة الرئيسة: 14 شعاعًا لكل قسم، طول الشعاع = نسبة المواد التي عبرت المحطة */
-function sun() {
-  let out = '';
-  [['mid', 1], ['sec', -1]].forEach(([sec, side]) => {
-    const list = examsOf(sec);
-    ST.forEach((s, i) => {
-      const a = (-81 + i * 162 / 13) * Math.PI / 180, x = Math.cos(a) * side, y = Math.sin(a);
-      const p = list.length ? list.filter(e => doneCount(e) > i).length / list.length : 0, R = 130, L = 190;
-      const wedge = (r2, cls) => { const w1 = 9, w2 = 9 + (r2 - R) * .075; return `<path class="${cls}" d="M${x * R - y * w1} ${y * R + x * w1}L${x * r2 - y * w2} ${y * r2 + x * w2}L${x * r2 + y * w2} ${y * r2 - x * w2}L${x * R + y * w1} ${y * R - x * w1}Z"/>`; };
-      out += wedge(R + L, 'ray0') + (p ? wedge(R + L * p, 'ray1') : '');
-    });
-  });
-  return `<svg class="sun" viewBox="-330 -330 660 660" aria-hidden="true">${out}</svg>`;
+/* الشعار من ثلاث طبقات تتحرك منفصلة: الشمس والكتاب والقوسان */
+const emblem = () => `<span class="emblem" role="img" aria-label="شعار مشكاة الشعلة">${['arc2', 'arc', 'book', 'sun'].map(x => `<img class="e-${x}" src="assets/emblem-${x}.png" alt="">`).join('')}</span>`;
+/* أيقونة لكل محطة من الـ14 */
+const IC = ['M4 20h4L19 9l-4-4L4 16zM13 7l4 4', 'M12 3v10m-4-4 4 4 4-4M4 14v6h16v-6', 'M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z', 'M3 10l9-6 9 6v10H3zM3 10l9 6 9-6', 'M12 12 5 6m7 6 7-6m-7 6v8M5 6a2 2 0 1 0-.1 0M19 6a2 2 0 1 0 .1 0M12 21a1 1 0 1 0 .1 0', 'M8 4h8v4H8zM8 6H5v15h14V6h-3M8 13h8M8 17h5', 'M3 12h13m-5-5 5 5-5 5M20 4v16', 'M20 12v8H4V4h11M8 11l4 4 9-10', 'M3 5h18v12H3zM9 21h6M12 17v4M7 12l3-3 3 3 4-4', 'M11 4a7 7 0 1 0 .1 0M16 16l5 5', 'M4 4h6v16H4zM14 4h6v16h-6zM10 9h4M10 15h4', 'M12 3l2.8 5.8 6.2.9-4.500 4.400 1.100 6.200L12 17.300 6.400 20.300l1.100-6.200L3 9.700l6.200-.9z', 'M4 20V10M10 20V4M16 20v-8M21 20H3', 'M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3M12 15v2'];
+const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n - 1]}"/></svg>`;
+/* شعار تدور حوله المحطات؛ المحطة تضيء عندما تعبرها أي مادة */
+function orbit(cards = '') {
+  const l = S.exams, node = (n, r, k, of) => { const p = l.length ? l.filter(e => doneCount(e) >= n).length / l.length : 0; return `<span class="node ${p ? 'lit' : ''}" style="--a:${k / of * 360}deg;--r:${r};--c:${col(n)}" title="${ST[n - 1][0]}"><i>${icon(n)}</i></span>`; };
+  return `<div class="orbit" data-tilt><div class="ring r1">${[8, 9, 10, 11, 12, 13, 14].map((n, k) => node(n, 47, k, 7)).join('')}</div><div class="ring r2">${[1, 2, 3, 4, 5, 6, 7].map((n, k) => node(n, 34.5, k, 7)).join('')}</div><div class="disc">${emblem()}</div>${cards}</div>`;
 }
 /* المراحل الأربع: تجميع مبسّط للمحطات الـ14 */
 const PH = [['قبل الاختبار', 'التكليف واستلام الأسئلة وتصويرها', 3], ['يوم الاختبار', 'فتح المظاريف وتوزيعها وجمع الأوراق', 7], ['التصحيح والرصد', 'التصحيح والرصد والتدقيق والمطابقة', 11], ['اعتماد النتائج', 'مراجعة الأوائل وإغلاق الدرجات في نور', 14]];
+const startOf = e => { const t = (e.time || '').match(/(\d{1,2}):(\d{2})/), d = fromIso(e.date); d.setHours(t ? +t[1] : 7, t ? +t[2] : 0); return d.getTime(); };
+const ringPct = (p, cls = '') => { const C = 2 * Math.PI * 52; return `<svg class="pring ${cls}" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52"/><circle class="v" cx="60" cy="60" r="52" stroke-dasharray="${C * p / 100} ${C}" style="--len:${C}"/></svg>`; };
 function home() {
-  const quick = sec => `<div class="quick"><button data-a="jump" data-sec="${sec}" data-t="files">ملفات الكنترول</button><button data-a="jump" data-sec="${sec}" data-t="halls">اللجان وفرق العمل</button></div>`;
+  const all = S.exams, steps = all.reduce((a, e) => a + doneCount(e), 0), P = pct(all), teachers = new Set([...(S.lib.assign || []), ...(S.lib.decl || [])].map(a => a.t)).size;
+  const next = all.filter(e => e.date && startOf(e) > Date.now()).sort((a, b) => startOf(a) - startOf(b))[0], last = [...S.log].sort((a, b) => b.at - a.at)[0];
+  const quick = sec => `<div class="quick"><button data-a="jump" data-sec="${sec}" data-t="assign">التكاليف والإقرارات</button><button data-a="jump" data-sec="${sec}" data-t="files">ملفات الكنترول</button><button data-a="jump" data-sec="${sec}" data-t="halls">اللجان وفرق العمل</button><button data-a="jump" data-sec="${sec}" data-t="dates">جدول الاختبارات</button></div>`;
   const panel = sec => {
-    const l = examsOf(sec), late = l.filter(isLate).length, fin = l.filter(e => doneCount(e) === 14).length, name = SEC[sec].name;
-    if (!l.length) return `<section class="panel p-${sec}"><h2>القسم ${name}</h2><p class="pline">لم تُضف مواد الاختبارات بعد.${isAdmin() ? ' ابدأ بإضافة مواد كل صف.' : ''}</p><button class="enter" data-a="${isAdmin() ? 'startbulk' : 'go'}" data-sec="${sec}">${isAdmin() ? `إضافة مواد ${name}` : `فتح القسم ${name}`}</button>${quick(sec)}</section>`;
-    return `<section class="panel p-${sec}"><h2>القسم ${name}</h2>
-      <dl class="nums"><div><dt>مواد الاختبارات</dt><dd>${l.length}</dd></div><div><dt>انتهت تمامًا</dt><dd>${fin}</dd></div><div class="${late ? 'hot' : ''}"><dt>متأخرة</dt><dd>${late}</dd></div></dl>
-      <p class="pline">كم مادة أنهت كل مرحلة؟</p>
-      <ol class="phases">${PH.map(([t, d, n]) => { const c = l.filter(e => doneCount(e) >= n).length; return `<li><span><b>${t}</b><small>${d}</small></span><strong>${c} من ${l.length}</strong><i><u style="width:${c / l.length * 100}%"></u></i></li>`; }).join('')}</ol>
-      <button class="enter" data-a="go" data-sec="${sec}">فتح القسم ${name}</button>${quick(sec)}</section>`;
+    const l = examsOf(sec), late = l.filter(isLate).length, fin = l.filter(e => doneCount(e) === 14).length, name = SEC[sec].name, p = pct(l);
+    if (!l.length) return `<section class="panel p-${sec} rv"><h2>القسم ${name}</h2><p class="pline">لم تُضف مواد الاختبارات بعد.${isAdmin() ? ' ابدأ بإضافة مواد كل صف.' : ''}</p><button class="enter" data-a="${isAdmin() ? 'startbulk' : 'go'}" data-sec="${sec}">${isAdmin() ? `إضافة مواد ${name}` : `فتح القسم ${name}`}</button>${quick(sec)}</section>`;
+    return `<section class="panel p-${sec} rv" data-tilt="3"><div class="phead"><h2>القسم ${name}</h2><div class="pwrap">${ringPct(p)}<b><span data-n="${p}">${p}</span>%</b></div></div>
+      <dl class="nums"><div><dt>مواد الاختبارات</dt><dd data-n="${l.length}">${l.length}</dd></div><div><dt>انتهت تمامًا</dt><dd data-n="${fin}">${fin}</dd></div><div class="${late ? 'hot' : ''}"><dt>متأخرة</dt><dd data-n="${late}">${late}</dd></div></dl>
+      <ol class="phases" aria-label="كم مادة أنهت كل مرحلة">${PH.map(([t, d, n]) => { const c = l.filter(e => doneCount(e) >= n).length; return `<li><span><b>${t}</b><small>${d}</small></span><strong>${c} من ${l.length}</strong><i><u style="width:${c / l.length * 100}%"></u></i></li>`; }).join('')}</ol>
+      <button class="enter shine" data-a="go" data-sec="${sec}">فتح القسم ${name}</button>${quick(sec)}</section>`;
   };
-  const due = S.exams.filter(e => { const d = dueOf(e); return d && d <= today(); }).sort((a, b) => dueOf(a) < dueOf(b) ? -1 : 1).slice(0, 8);
+  const due = all.filter(e => { const d = dueOf(e); return d && d <= today(); }).sort((a, b) => dueOf(a) < dueOf(b) ? -1 : 1).slice(0, 8);
   const how = [['أضف المواد', 'المادة ومعلمها وتاريخ اختبارها، مرة واحدة في بداية الفترة.'], ['اعتمد كل خطوة عند إنجازها', 'لكل مادة 14 خطوة، من تكليف المعلم بوضع الأسئلة حتى إغلاق الدرجات في نور.'], ['تابع المتأخر', 'المنصة تنبهك إلى كل مادة تجاوزت موعد خطوتها.']];
-  return `${demoBar()}<header class="hometop"><img src="assets/logo.png?v=4" alt="شعار مجموعة المشكاة التعليمية"><div><h1>متابعة اختبارات ${h(S.settings.term)} ${h(S.settings.year)}هـ</h1><p>${h(S.settings.school)}</p></div>${tools()}</header>
-  <main><p class="lead">هنا تعرف أين وصلت كل مادة، من وضع الأسئلة حتى إغلاق الدرجات في نور. اختر القسم.</p>
-    <div class="gates">${panel('mid')}${panel('sec')}</div>
-    <div class="sheet ${S.exams.length ? 'two' : ''}">${S.exams.length ? `<section><h2>مطلوب اليوم في القسمين</h2>${due.length ? `<ul class="rows">${due.map(e => { const n = doneCount(e) + 1; return `<li><button class="rowmain" data-a="exam" data-id="${h(e.id)}"><i style="--c:${col(n)}">${n}</i><span><b>${h(e.subject)}، ${place(e)}</b><small>الخطوة المطلوبة: ${ST[n - 1][1]}</small></span></button><span class="due ${isLate(e) ? 'late' : ''}">${dueText(e)}</span></li>`; }).join('')}</ul>` : '<p class="quiet">لا يوجد شيء مطلوب اليوم ولا مواد متأخرة.</p>'}</section>` : ''}
-      <section><h2>كيف تعمل المنصة؟</h2><ol class="how">${how.map(([t, d], i) => `<li><i>${i + 1}</i><span><b>${t}</b><small>${d}</small></span></li>`).join('')}</ol></section></div></main>
+  const soon = all.filter(e => e.date && e.date >= today()).sort(byDate).slice(0, 14), tick = soon.map(e => `<span>${h(e.subject)}، ${place(e)}<em>${wday(e.date)} ${greg(e.date)}</em></span>`).join('');
+  const cards = `${next ? `<button class="fcard c1" data-a="exam" data-id="${h(next.id)}"><i>${icon(4)}</i><span><b>الاختبار القادم</b><small>${h(next.subject)}، ${h(next.grade)}</small></span></button>` : ''}${last ? `<div class="fcard c2"><i>${icon(8)}</i><span><b>${last.action === 'undo' ? 'تراجع' : 'اعتماد'}: ${ST[last.step - 1][0]}</b><small>${h(last.subject)}، ${h(last.grade)}</small></span></div>` : ''}${all.length ? `<div class="fcard c3"><i>${icon(13)}</i><span><b><span data-n="${P}">${P}</span>% من الطريق</b><small>${steps} خطوة من ${all.length * 14}</small></span></div>` : ''}`;
+  return `${demoBar()}<header class="bar hbar"><span class="brand"><img src="assets/logo.png?v=4" alt="شعار مجموعة المشكاة التعليمية"><span>${h(S.settings.school)}</span></span>${tools()}</header>
+  <section class="hero"><div class="htext"><p class="badge"><i></i>${h(S.settings.term)} ${h(S.settings.year)}هـ</p>
+    <h1>متابعة اختبارات<br><span class="gold">مشكاة الشعلة</span></h1><p class="typed" data-type="${h(JSON.stringify(due.length ? due.map(e => `${ST[doneCount(e)][0]}: ${e.subject}، ${e.grade}`) : ST.map(s => s[1])))}"><span></span></p>
+    <p class="hdesc">من وضع الأسئلة حتى إغلاق الدرجات في نور: 14 خطوة لكل مادة، وكل خطوة باسم من اعتمدها ووقتها.</p>
+    <div class="hbtns"><button class="cta gold-b shine" data-a="go" data-sec="mid">القسم المتوسط</button><button class="cta red-b shine" data-a="go" data-sec="sec">القسم الثانوي</button></div>
+    ${next ? `<div class="count" data-to="${startOf(next)}" role="timer" aria-label="الوقت المتبقي على الاختبار القادم"><p>يبدأ أقرب اختبار بعد</p><div>${['يوم', 'ساعة', 'دقيقة', 'ثانية'].map(x => `<span><b>0</b><small>${x}</small></span>`).join('')}</div></div>` : ''}
+    <dl class="hstats"><div><dd data-n="${all.length}">${all.length}</dd><dt>مادة اختبار</dt></div><div><dd data-n="${steps}">${steps}</dd><dt>خطوة أُنجزت</dt></div>${teachers ? `<div><dd data-n="${teachers}">${teachers}</dd><dt>معلمًا في الكنترول</dt></div>` : ''}<div><dd data-n="${(S.lib.files || []).length}">${(S.lib.files || []).length}</dd><dt>ملف كنترول</dt></div></dl></div>${orbit(cards)}</section>
+  ${soon.length ? `<div class="ticker" aria-label="الاختبارات القادمة"><div class="tk">${[0, 1].map(k => `<div ${k ? 'aria-hidden="true"' : ''}>${soon.length < 6 ? tick + tick + tick : tick}</div>`).join('')}</div></div>` : ''}
+  <main class="home-main"><div class="gates">${panel('mid')}${panel('sec')}</div>
+    <section class="road"><h2 class="rv">رحلة ورقة الاختبار</h2><p class="rv">مرّر للأسفل وتابع الورقة وهي تعبر المحطات الأربع عشرة.</p>${road()}</section>
+    <div class="sheet ${all.length ? 'two' : ''}">${all.length ? `<section class="rv"><h2>مطلوب اليوم في القسمين</h2>${due.length ? `<ul class="rows">${due.map(e => { const n = doneCount(e) + 1; return `<li><button class="rowmain" data-a="exam" data-id="${h(e.id)}"><i style="--c:${col(n)}">${n}</i><span><b>${h(e.subject)}، ${place(e)}</b><small>الخطوة المطلوبة: ${ST[n - 1][1]}</small></span></button><span class="due ${isLate(e) ? 'late' : ''}">${dueText(e)}</span></li>`; }).join('')}</ul>` : `<p class="quiet">لا يوجد شيء مطلوب اليوم ولا مواد متأخرة. القادم:</p><ul class="rows">${all.filter(e => dueOf(e) > today()).sort((a, b) => dueOf(a) < dueOf(b) ? -1 : 1).slice(0, 5).map(e => { const n = doneCount(e) + 1; return `<li><button class="rowmain" data-a="exam" data-id="${h(e.id)}"><i style="--c:${col(n)}">${n}</i><span><b>${h(e.subject)}، ${place(e)}</b><small>${ST[n - 1][1]}</small></span></button><span class="due">${dueText(e)}</span></li>`; }).join('')}</ul>`}</section>` : ''}
+      <section class="rv"><h2>كيف تعمل المنصة؟</h2><ol class="how">${how.map(([t, d], i) => `<li><i>${i + 1}</i><span><b>${t}</b><small>${d}</small></span></li>`).join('')}</ol></section></div></main>
   <footer class="foot"><span>${h(S.settings.school)}</span>${S.settings.director ? `<span>مدير المدرسة ورئيس لجنة التحصيل الدراسي: ${h(S.settings.director)}</span>` : ''}</footer>`;
+}
+/* الطريق: مسار متعرج عليه المحطات، وورقة تتحرك مع التمرير */
+function road() {
+  const pts = ST.map((_, i) => { const row = Math.floor(i / 5), k = i % 5, x = row % 2 ? 100 + k * 250 : 1100 - k * 250; return [i > 9 ? 1100 - (i - 10) * 333 : x, 90 + row * 190]; });
+  let d = `M${pts[0]}`; pts.slice(1).forEach(([x, y], i) => { const [a, b] = pts[i]; d += b === y ? `L${x} ${y}` : `C${a + (a > 600 ? 130 : -130)} ${b} ${x + (x > 600 ? 130 : -130)} ${y} ${x} ${y}`; });
+  const all = S.exams;
+  return `<div class="roadbox"><svg viewBox="0 0 1200 560" aria-hidden="true"><path class="rd0" d="${d}"/><path class="rd1" d="${d}" pathLength="1"/><path class="rd2" d="${d}"/><g class="paper"><path d="M-19 -25H9L19 -15V25H-19Z"/><path class="ln" d="M-11 -8H11M-11 1H11M-11 10H3"/></g></svg><ol>${ST.map((s, i) => { const c = all.filter(e => doneCount(e) > i).length; return `<li style="--c:${s[2]};left:${pts[i][0] / 12}%;top:${pts[i][1] / 5.6}%"><i>${icon(i + 1)}</i><b>${s[0]}</b>${all.length ? `<small>${c} من ${all.length}</small>` : ''}</li>`; }).join('')}</ol></div>`;
 }
 const demoBar = () => LIVE ? '' : `<p class="demo">نسخة عرض: المواد والمعلمون والتواريخ هنا تجريبية، والتعديل يُحفظ على جهازك فقط. <button data-a="reset">إعادة البيانات</button></p>`;
 const tools = () => `<nav class="tools" aria-label="أدوات">${isAdmin() ? '<button data-a="admin">الإدارة</button>' : ''}<button data-a="show">شاشة العرض</button>${LIVE ? `<button data-a="out" title="${h(S.user.email)}">خروج</button>` : ''}</nav>`;
@@ -153,16 +170,16 @@ function wheel(list) {
     const [x, y] = spot(i + 1), dx = x - CX, dy = y - CY, D = Math.hypot(dx, dy), ux = dx / D, uy = dy / D;
     const R = 160, r2 = D - 30;
     const wedge = (r, cls) => { const a = 8, b = 8 + (r - R) * .1, q = (rr, w) => `${(CX + ux * rr - uy * w).toFixed(1)} ${(CY + uy * rr + ux * w).toFixed(1)}`; return `<path class="${cls}" style="--c:${s[2]}" d="M${q(R, a)}L${q(r, b)}L${q(r, -b)}L${q(R, -a)}Z"/>`; };
-    rays += wedge(r2, 'ray0') + (passed[i] ? wedge(R + (r2 - R) * passed[i] / N, 'ray1') : '');
+    rays += wedge(r2, 'ray0') + (passed[i] ? wedge(R + (r2 - R) * passed[i] / N, 'ray1') : '') + `<path class="flow" style="--i:${i}" d="M${CX + ux * R} ${CY + uy * R}L${CX + ux * r2} ${CY + uy * r2}"/>`;
     wait[i].slice(0, 6).forEach((e, k) => {
       const rr = 178 + Math.floor(k / 2) * 25, w = (k % 2 ? 1 : -1) * (wait[i].length > 1 ? 10 : 0);
       toks += `<g class="tok ${isLate(e) ? 'islate' : ''}" data-id="${h(e.id)}" data-x="${(CX + ux * rr - uy * w).toFixed(1)}" data-y="${(CY + uy * rr + ux * w).toFixed(1)}"><title>${h(e.subject)}، ${h(e.grade)}</title><path d="M-7 -9H3L7 -5V9H-7Z"/><path class="ln" d="M-4 -2H4M-4 2H4M-4 6H1"/></g>`;
     });
     const lt = wait[i].filter(isLate).length;
-    cards += `<button class="card" style="--c:${s[2]};left:${x / W * 100}%;top:${y / H * 100}%" data-a="station" data-n="${i + 1}"><i>${i + 1}</i><b>${s[0]}</b><span class="cdesc">${s[1]}</span><span class="cnum">عبرها ${passed[i]} من ${list.length}${lt ? ` <em>${lt} متأخرة</em>` : ''}</span></button>`;
+    cards += `<button class="card" data-w="${wait[i].length}" style="--c:${s[2]};--i:${i};left:${x / W * 100}%;top:${y / H * 100}%" data-a="station" data-n="${i + 1}"><i>${i + 1}</i><b>${icon(i + 1)}${s[0]}</b><span class="cdesc">${s[1]}</span><span class="cnum">عبرها ${passed[i]} من ${list.length}${lt ? ` <em>${lt} متأخرة</em>` : ''}</span></button>`;
   });
-  return `<div class="wheel"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><g>${rays}</g><circle cx="${CX}" cy="${CY}" r="146" class="ring0"/><circle cx="${CX}" cy="${CY}" r="146" class="ring1" stroke-dasharray="${C * p / 100} ${C}" transform="rotate(-90 ${CX} ${CY}) scale(1 1)"/><circle cx="${CX}" cy="${CY}" r="134" fill="#fff"/><g>${toks}</g></svg>
-    <div class="core"><img src="assets/logo.png?v=4" alt=""><strong>${p}%</strong></div>${cards}</div>
+  return `<div class="wheel"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><g>${rays}</g><circle cx="${CX}" cy="${CY}" r="158" class="ringd"/><circle cx="${CX}" cy="${CY}" r="146" class="ring0"/><circle cx="${CX}" cy="${CY}" r="146" class="ring1" stroke-dasharray="${C * p / 100} ${C}" transform="rotate(-90 ${CX} ${CY}) scale(1 1)"/><circle cx="${CX}" cy="${CY}" r="134" fill="#fff"/><g>${toks}</g></svg>
+    <div class="core">${emblem()}<strong><span data-n="${p}">${p}</span>%</strong></div>${cards}</div>
     <p class="hint">كل ورقة على الشعاع مادة تنتظر هذه المحطة، والورقة الصفراء متأخرة. طول الشعاع يبيّن كم مادة عبرت.</p>`;
 }
 const tokenSpots = () => { const m = {}; document.querySelectorAll('.tok').forEach(t => m[t.dataset.id] = t.style.transform); return m; };
@@ -215,7 +232,7 @@ const KN = { mid: 'متوسط', sec: 'ثانوي', all: 'الكل' };
 const okUrl = u => /^https:\/\//.test(u) || /^forms\/[\w.-]+$/.test(u);
 const link = u => okUrl(u) ? h(u) : '#';
 const filesOf = sec => (S.lib.files || []).filter(f => f.k === sec || f.k === 'all');
-const fileRow = f => `<li data-find="${h(`${f.n} ${f.c}`)}"><a href="${link(f.u)}" ${f.u.startsWith('forms/') ? `download="${h(f.n)}${h(f.u.slice(f.u.lastIndexOf('.')))}"` : 'target="_blank" rel="noopener"'}><b>${h(f.n)}</b></a>${f.s.length ? `<small>${f.s.length > 1 ? 'الخطوتان' : 'الخطوة'} ${f.s.map(n => `${n} (${ST[n - 1][0]})`).join(' و')}</small>` : ''}</li>`;
+const fileRow = f => `<li data-find="${h(`${f.n} ${f.c}`)}"><a href="${link(f.u)}" ${f.u.startsWith('forms/') ? `download="${h(f.n)}${h(f.u.slice(f.u.lastIndexOf('.')))}"` : 'target="_blank" rel="noopener"'}><em class="ft ft-${h(f.u.slice(f.u.lastIndexOf('.') + 1, f.u.lastIndexOf('.') + 5).replace(/\W/g, ''))}" aria-hidden="true">${{ docx: 'W', pptx: 'P', xlsx: 'X' }[f.u.slice(f.u.lastIndexOf('.') + 1)] || '↗'}</em><b>${h(f.n)}</b></a>${f.s.length ? `<small>${f.s.length > 1 ? 'الخطوتان' : 'الخطوة'} ${f.s.map(n => `${n} (${ST[n - 1][0]})`).join(' و')}</small>` : ''}</li>`;
 function files() {
   const l = filesOf(V.sec), cats = [...new Set([...CATS, ...l.map(f => f.c)])].filter(c => l.some(f => f.c === c));
   const edit = isAdmin() ? '<button class="btn line" data-a="lib" data-k="files">تعديل القائمة</button>' : '';
@@ -344,7 +361,7 @@ async function run(fn, okMsg) {
 
 /* ---------- الأفعال ---------- */
 const route = () => { V.sec = location.hash.includes('sec') ? 'sec' : location.hash.includes('mid') ? 'mid' : ''; const t = location.hash.split('-')[1]; V.tab = TABS.some(x => x[0] === t) ? t : 'wheel'; };
-const nav = (sec, tab) => { if (sec !== V.sec) V.grade = ''; V.sec = sec; V.tab = tab || 'wheel'; try { history.replaceState(null, '', sec ? `#${sec}-${V.tab}` : '#home'); } catch (_) { /* تجاهل */ } paint(); };
+const nav = (sec, tab) => { if (sec !== V.sec) V.grade = ''; V.sec = sec; V.tab = tab || 'wheel'; V.fresh = true; try { history.replaceState(null, '', sec ? `#${sec}-${V.tab}` : '#home'); } catch (_) { /* تجاهل */ } paint(); };
 let tick;
 function show(on) {
   V.show = on; clearInterval(tick); closeDlg();
@@ -353,17 +370,17 @@ function show(on) {
     V.grade = '';
     try { document.documentElement.requestFullscreen?.()?.catch(() => {}); } catch (_) { /* تجاهل */ }
     let n = 0; const clock = () => { const c = $('#clock'); if (c) c.textContent = new Intl.DateTimeFormat(GR, { hour: 'numeric', minute: '2-digit' }).format(new Date()); };
-    tick = setInterval(() => { if (++n % 20 === 0) { V.sec = V.sec === 'mid' ? 'sec' : 'mid'; paint(); } clock(); }, 1000);
+    tick = setInterval(() => { if (++n % 20 === 0) { V.sec = V.sec === 'mid' ? 'sec' : 'mid'; V.fresh = true; paint(); } clock(); }, 1000);
     paint(); clock();
   } else { if (document.fullscreenElement) document.exitFullscreen(); paint(); }
 }
 const ACT = {
-  go: d => { nav(d.sec, V.sec ? V.tab : 'wheel'); scrollTo(0, 0); }, home: () => nav(''), tab: d => nav(V.sec, d.t), grade: d => { V.grade = d.g; paint(); },
+  go: d => { nav(d.sec, V.sec ? V.tab : 'wheel'); scrollTo(0, 0); }, home: () => nav(''), tab: d => nav(V.sec, d.t), grade: d => { V.grade = d.g; V.fresh = true; paint(); },
   jump: d => { nav(d.sec, d.t); scrollTo(0, 0); },
   startbulk: d => { nav(d.sec); dlg({ k: 'bulk' }); },
   station: d => dlg({ k: 'station', n: +d.n }), exam: d => dlg({ k: 'exam', id: d.id }), askdel: d => dlg({ k: 'exam', id: d.id, ask: 1 }),
   edit: d => dlg({ k: 'edit', id: d.id }), new: () => dlg({ k: 'edit' }), bulk: () => dlg({ k: 'bulk' }), admin: () => dlg({ k: 'admin' }), lib: d => dlg({ k: 'lib', key: d.k }), close: closeDlg, scan: d => dlg({ k: 'scan', p: +d.p }),
-  ok: d => { const e = S.exams.find(x => x.id === d.id), n = +d.n, note = d.note ? $('#f-note').value.trim() : ''; if (d.note) $('#f-note').value = ''; return run(() => store.setSteps(d.id, doneCount(e) + 1, n, true, note), n === 14 ? `اكتمل سير مادة ${e.subject}` : `اعتُمدت «${ST[n - 1][0]}» لمادة ${e.subject}`); },
+  ok: d => { const e = S.exams.find(x => x.id === d.id), n = +d.n, note = d.note ? $('#f-note').value.trim() : ''; if (d.note) $('#f-note').value = ''; return run(() => store.setSteps(d.id, doneCount(e) + 1, n, true, note), n === 14 ? `اكتمل سير مادة ${e.subject}` : `اعتُمدت «${ST[n - 1][0]}» لمادة ${e.subject}`).then(ok => ok && FX.burst(n === 14 ? 170 : 46, col(n))); },
   undo: d => run(() => store.setSteps(d.id, +d.n, +d.n, false, ''), 'تم التراجع عن الخطوة'),
   del: d => run(() => store.removeExam(d.id), 'حُذفت المادة').then(ok => ok && closeDlg()),
   rmmember: d => run(() => store.removeMember(d.id), 'أُزيل العضو').then(ok => { if (ok) { $('#dlg').dataset.k = ''; dlg({ k: 'admin' }); } }),
@@ -374,7 +391,7 @@ document.addEventListener('click', ev => { const b = ev.target.closest('[data-a]
 $('#dlg').addEventListener('close', () => { V.dlg = null; $('#dlg').dataset.k = ''; document.body.append(TOAST); });
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && V.show) show(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && V.show) show(false); });
-addEventListener('hashchange', () => { route(); paint(); });
+addEventListener('hashchange', () => { route(); V.fresh = true; paint(); });
 document.addEventListener('submit', async ev => {
   ev.preventDefault();
   const f = ev.target, v = Object.fromEntries(new FormData(f)), k = f.dataset.f;

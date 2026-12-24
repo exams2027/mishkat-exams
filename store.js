@@ -95,7 +95,7 @@ const demo = {
 /* ---------- Firebase ---------- */
 const live = {
   async start(paint) {
-    this.paint = paint; this.offs = [];
+    let wait; this.paint = () => { clearTimeout(wait); wait = setTimeout(paint, 40); }; this.offs = [];
     const [app, auth, fs] = await Promise.all(['app', 'auth', 'firestore'].map(m => import(`${SDK}firebase-${m}.js`)));
     this.A = auth; this.F = fs;
     const a = app.initializeApp(window.FIREBASE_CONFIG);
@@ -115,12 +115,12 @@ const live = {
     if (!S.me) { S.denied = true; S.ready = true; return this.paint(); }
     if (S.me.name) S.user.name = S.me.name;
     const col = n => F.collection(this.db, n), rows = s => s.docs.map(d => ({ ...d.data(), id: d.id }));
-    const fail = e => { S.error = errText(e); this.paint(); };
+    const fail = e => { S.error = errText(e); S.ready = true; this.paint(); }, seen = new Set(), got = k => { seen.add(k); if (seen.size === 4) S.ready = true; this.paint(); };
     this.offs.push(
-      F.onSnapshot(col('exams'), s => { S.exams = rows(s); S.ready = true; this.paint(); }, fail),
-      F.onSnapshot(F.doc(this.db, 'settings', 'app'), s => { S.settings = { ...DEFAULTS, ...(s.data() || {}) }; this.paint(); }, fail),
-      F.onSnapshot(F.doc(this.db, 'settings', 'library'), s => { S.lib = s.data() || {}; this.paint(); }, fail),
-      F.onSnapshot(F.query(col('log'), F.orderBy('at', 'desc'), F.limit(300)), s => { S.log = rows(s); this.paint(); }, fail));
+      F.onSnapshot(col('exams'), s => { S.exams = rows(s); got('exams'); }, fail),
+      F.onSnapshot(F.doc(this.db, 'settings', 'app'), s => { S.settings = { ...DEFAULTS, ...(s.data() || {}) }; got('app'); }, fail),
+      F.onSnapshot(F.doc(this.db, 'settings', 'library'), s => { S.lib = s.data() || {}; got('lib'); }, fail),
+      F.onSnapshot(F.query(col('log'), F.orderBy('at', 'desc'), F.limit(300)), s => { S.log = rows(s); got('log'); }, fail));
     if (S.me.role === 'admin') this.offs.push(F.onSnapshot(col('members'), s => { S.members = s.docs.map(d => ({ ...d.data(), email: d.id })); this.paint(); }, fail));
   },
   async setSteps(id, from, to, on, note) {
