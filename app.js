@@ -212,14 +212,15 @@ function logView(list) {
 /* ---------- اللجان والملفات (محفوظة في قاعدة البيانات لا في الكود) ---------- */
 const CATS = ['المحاضر', 'الكشوفات', 'النماذج', 'التعهدات', 'اللجان والتنظيم', 'الملصقات', 'أغلفة السجلات'];
 const KN = { mid: 'متوسط', sec: 'ثانوي', all: 'الكل' };
-const link = u => /^https:\/\//.test(u) ? h(u) : '#';
+const okUrl = u => /^https:\/\//.test(u) || /^forms\/[\w.-]+$/.test(u);
+const link = u => okUrl(u) ? h(u) : '#';
 const filesOf = sec => (S.lib.files || []).filter(f => f.k === sec || f.k === 'all');
-const fileRow = f => `<li data-find="${h(`${f.n} ${f.c}`)}"><a href="${link(f.u)}" target="_blank" rel="noopener"><b>${h(f.n)}</b></a>${f.s.length ? `<small>${f.s.length > 1 ? 'الخطوتان' : 'الخطوة'} ${f.s.map(n => `${n} (${ST[n - 1][0]})`).join(' و')}</small>` : ''}</li>`;
+const fileRow = f => `<li data-find="${h(`${f.n} ${f.c}`)}"><a href="${link(f.u)}" ${f.u.startsWith('forms/') ? `download="${h(f.n)}${h(f.u.slice(f.u.lastIndexOf('.')))}"` : 'target="_blank" rel="noopener"'}><b>${h(f.n)}</b></a>${f.s.length ? `<small>${f.s.length > 1 ? 'الخطوتان' : 'الخطوة'} ${f.s.map(n => `${n} (${ST[n - 1][0]})`).join(' و')}</small>` : ''}</li>`;
 function files() {
   const l = filesOf(V.sec), cats = [...new Set([...CATS, ...l.map(f => f.c)])].filter(c => l.some(f => f.c === c));
   const edit = isAdmin() ? '<button class="btn line" data-a="lib" data-k="files">تعديل القائمة</button>' : '';
   if (!l.length) return `<div class="sheethead"><h2>ملفات الكنترول</h2>${edit}</div><p class="quiet">لم تُضف ملفات بعد.</p>`;
-  return `<div class="sheethead"><h2>ملفات الكنترول<small>${l.length} ملفًا للقسم ${SEC[V.sec].name}. اضغط اسم الملف ليفتح من Google Drive.</small></h2><div class="acts"><input id="find" type="search" placeholder="ابحث باسم الملف" aria-label="ابحث باسم الملف">${edit}</div></div>
+  return `<div class="sheethead"><h2>ملفات الكنترول<small>${l.length} ملفًا للقسم ${SEC[V.sec].name}. اضغط اسم الملف لتنزيله.</small></h2><div class="acts"><input id="find" type="search" placeholder="ابحث باسم الملف" aria-label="ابحث باسم الملف">${edit}</div></div>
     <div class="cats">${cats.map(c => { const g = l.filter(f => f.c === c); return `<section class="cat"><h3>${h(c)}<small>${g.length}</small></h3><ul>${g.map(fileRow).join('')}</ul></section>`; }).join('')}</div><p class="quiet" id="nofind" hidden>لا يوجد ملف بهذا الاسم.</p>`;
 }
 function halls() {
@@ -230,7 +231,7 @@ function halls() {
 }
 /* تحرير القوائم كنص: سطر لكل عنصر والأعمدة يفصلها | أو Tab */
 const LIBS = {
-  files: { t: 'ملفات الكنترول', d: 'اسم الملف | الرابط | التصنيف | رقم الخطوة (اختياري، مثل 7,8) | متوسط أو ثانوي أو الكل', out: f => [f.n, f.u, f.c, f.s.join(','), KN[f.k]], in: c => { const s = (c[3] || '').split(/[,،]/).map(Number).filter(Boolean), k = Object.keys(KN).find(x => KN[x] === (c[4] || 'الكل')); return c[0] && /^https:\/\//.test(c[1] || '') && k && s.every(n => n >= 1 && n <= 14) ? { n: c[0], u: c[1], c: c[2] || 'النماذج', s, k } : null; } },
+  files: { t: 'ملفات الكنترول', d: 'اسم الملف | الرابط | التصنيف | رقم الخطوة (اختياري، مثل 7,8) | متوسط أو ثانوي أو الكل', out: f => [f.n, f.u, f.c, f.s.join(','), KN[f.k]], in: c => { const s = (c[3] || '').split(/[,،]/).map(Number).filter(Boolean), k = Object.keys(KN).find(x => KN[x] === (c[4] || 'الكل')); return c[0] && okUrl(c[1] || '') && k && s.every(n => n >= 1 && n <= 14) ? { n: c[0], u: c[1], c: c[2] || 'النماذج', s, k } : null; } },
   halls: { t: 'لجان الاختبار', d: 'رقم اللجنة | المقر | عدد الأول | عدد الثاني | عدد الثالث', out: x => [x.no, x.place, ...x.c], in: c => { const n = [2, 3, 4].map(i => Number(c[i] || 0)); return c[0] && n.every(v => Number.isInteger(v) && v >= 0) ? { no: c[0], place: c[1] || '', c: n } : null; } },
   team: { t: 'فرق العمل', d: 'اسم اللجنة | الاسم | الصفة', out: x => [x.t, x.n, x.r], in: c => c[0] && c[1] ? { t: c[0], n: c[1], r: c[2] || 'عضو' } : null }
 };
