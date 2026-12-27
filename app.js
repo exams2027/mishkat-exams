@@ -20,7 +20,7 @@ const SEC = {
   mid: { name: 'المتوسط', grades: ['الأول المتوسط', 'الثاني المتوسط', 'الثالث المتوسط'], subjects: ['القرآن الكريم والدراسات الإسلامية', 'لغتي الخالدة', 'الرياضيات', 'العلوم', 'الدراسات الاجتماعية', 'اللغة الإنجليزية', 'المهارات الرقمية'] },
   sec: { name: 'الثانوي', grades: ['الأول الثانوي', 'الثاني الثانوي'], subjects: ['القرآن الكريم وتفسيره', 'الرياضيات', 'الكفايات اللغوية', 'اللغة الإنجليزية', 'الفيزياء', 'الكيمياء', 'الأحياء', 'التقنية الرقمية'] }
 };
-const TABS = [['wheel', 'لوحة المتابعة'], ['tracks', 'تفاصيل المواد'], ['dates', 'جدول الاختبارات'], ['recv', 'كشاف الاستلام'], ['assign', 'التكاليف والإقرارات'], ['halls', 'اللجان وفرق العمل'], ['files', 'ملفات الكنترول'], ['log', 'سجل الحركة']];
+const TABS = [['wheel', 'لوحة المتابعة'], ['tracks', 'تفاصيل المواد'], ['dates', 'جدول الاختبارات'], ['recv', 'كشاف الاستلام'], ['assign', 'التكاليف والإقرارات'], ['halls', 'اللجان وفرق العمل'], ['pupils', 'الطلاب والغياب'], ['files', 'ملفات الكنترول'], ['log', 'سجل الحركة']];
 const ROLES = { admin: 'مدير المنصة', editor: 'يعتمد الخطوات', viewer: 'مشاهدة فقط' };
 const PREVIEW = !!window.PREVIEW;
 
@@ -73,11 +73,12 @@ function paint() {
   if (!S.ready) return;
   const fresh = V.fresh; V.fresh = false;
   document.body.className = [S.me ? V.sec || 'home' : 'login', V.show ? 'show' : '', PREVIEW ? 'preview' : '', fresh ? 'fresh' : ''].join(' ');
-  const keep = tokenSpots(), y = scrollY;
+  const keep = tokenSpots(), y = scrollY, foc = document.activeElement && document.activeElement.id === 'pfind' ? document.activeElement.selectionStart : -1;
   app.innerHTML = !S.me ? gate() : V.sec ? section() : home();
   if (S.me && V.sec) moveTokens(keep);
   if (V.sec === 'sec' || V.sec === 'mid') document.querySelectorAll('.card').forEach(c => c.classList.toggle('busy', +c.dataset.w > 0));
   scrollTo(0, y); FX.after(fresh);
+  if (foc >= 0 && $('#pfind')) { $('#pfind').focus({ preventScroll: true }); $('#pfind').setSelectionRange(foc, foc); }
   if (V.dlg) openDlg();
 }
 function gate() {
@@ -144,7 +145,7 @@ function section() {
   const sec = V.sec, all = examsOf(sec), list = all.filter(e => !V.grade || e.grade === V.grade);
   const late = list.filter(isLate).length, steps = list.reduce((a, e) => a + doneCount(e), 0);
   const other = sec === 'mid' ? 'sec' : 'mid';
-  const body = ['files', 'halls', 'assign'].includes(V.tab) ? `<main class="sheet">${{ files, halls, assign }[V.tab]()}</main>` : !all.length ? empty() : V.tab === 'wheel' || V.show ? '' : `<main class="sheet">${{ tracks, dates, recv, log: logView }[V.tab](list)}</main>`;
+  const body = ['files', 'halls', 'assign', 'pupils'].includes(V.tab) ? `<main class="sheet">${{ files, halls, assign, pupils }[V.tab]()}</main>` : !all.length ? empty() : V.tab === 'wheel' || V.show ? '' : `<main class="sheet">${{ tracks, dates, recv, log: logView }[V.tab](list)}</main>`;
   return `${demoBar()}<header class="bar"><button class="brand" data-a="home" aria-label="الشاشة الرئيسة"><img src="assets/logo.png?v=4" alt=""><span>${h(S.settings.school)}</span></button>
     <div class="swap" role="group" aria-label="القسم"><button aria-pressed="${sec === 'mid'}" data-a="go" data-sec="mid">المتوسط</button><button aria-pressed="${sec === 'sec'}" data-a="go" data-sec="sec">الثانوي</button></div>${tools()}</header>
   <section class="field"><div class="fieldtop"><div><h1>${V.show ? `اختبارات القسم ${SEC[sec].name}` : `القسم ${SEC[sec].name}`}</h1>
@@ -268,6 +269,26 @@ function halls() {
   return `<div class="sheethead"><h2>فرق العمل</h2>${btn('team' + V.sec, 'تعديل الفرق')}</div>${teams.length ? `<div class="teams asg">${teams.map(n => { const m = t.filter(x => x.t === n); return `<section><h3>${h(n)}</h3><ul>${m.map(x => `<li><b>${h(x.n)}</b><small>${h(x.r)}${x.w ? `، ${h(x.w)}` : ''}</small></li>`).join('')}</ul>${scanBtn((m.find(x => x.p) || {}).p, 'عرض قرار التشكيل')}</section>`; }).join('')}</div>` : '<p class="quiet">لم تُضف فرق العمل بعد.</p>'}
   <div class="sheethead gap"><h2>لجان الاختبار${l.length ? `<small>${count(l.length, 'لجنة واحدة', 'لجنتان', 'لجان', 'لجنة')}، ${all} طالبًا</small>` : ''}</h2>${btn('halls' + V.sec, 'تعديل اللجان')}</div>${l.length ? `<div class="scroll"><table><thead><tr><th>اللجنة</th><th>المقر</th>${cols.map(g => `<th>${g.split(' ')[0]}</th>`).join('')}<th>المجموع</th></tr></thead><tbody>${l.map(x => `<tr><th>${h(x.no)}</th><td>${h(x.place)}</td>${cols.map((_, i) => `<td>${h(x.c[i] || 0)}</td>`).join('')}<td><b>${tot(x.c)}</b></td></tr>`).join('')}</tbody><tfoot><tr><th>المجموع</th><td></td>${cols.map((_, i) => `<td>${sum(i)}</td>`).join('')}<td>${all}</td></tr></tfoot></table></div>` : '<p class="quiet">لم تُضف اللجان بعد.</p>'}`;
 }
+/* الطلاب: من لجنة كل طالب، وغياب كل اختبار. القائمة في قاعدة البيانات لأعضاء المنصة فقط، والغياب يُحفظ مع خطوات المادة (steps.abs) */
+const norm = s => s.replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[ًٌٍَُِّْ]/g, '').replace(/عبد ال/g, 'عبدال').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+const absOf = e => (e.steps && e.steps.abs) || {};
+const sessOf = e => `${e.date}/${e.period}`;
+const sessions = () => [...new Map(examsOf(V.sec).filter(e => e.date).sort(byDate).map(e => [sessOf(e), e])).keys()].sort();
+const pupilHit = (x, q) => !q || q.split(/\s+/).every(w => norm(`${x.n} ${x.s}`).includes(w));
+function pupils() {
+  const all = S.lib['pupils' + V.sec] || [], hs = S.lib['halls' + V.sec] || [], ed = canEdit(V.sec), edit = isAdmin() ? `<button class="btn line" data-a="lib" data-k="pupils${V.sec}">تعديل الطلاب</button>` : '';
+  if (!all.length) return `<div class="sheethead"><h2>الطلاب والغياب</h2>${edit}</div><p class="quiet">لم تُضف أسماء طلاب القسم ${SEC[V.sec].name} بعد.</p>`;
+  const ss = sessions(), se = ss.includes(V.sess) ? V.sess : ss.find(x => x.slice(0, 10) >= today()) || ss[ss.length - 1] || '', ex = se ? examsOf(V.sec).filter(e => sessOf(e) === se) : [], exOf = x => ex.find(e => e.grade === x.g), multi = ss.some((x, i) => i && x.slice(0, 10) === ss[i - 1].slice(0, 10));
+  V.sess = se;
+  const l = all.filter(x => !V.grade || x.g === V.grade), q = norm((V.q || '').trim()), nos = [...new Set(all.map(x => x.h))].sort((a, b) => a - b), gone = l.filter(x => { const e = exOf(x); return e && absOf(e)[x.s]; });
+  const row = x => { const e = exOf(x), a = e && absOf(e)[x.s]; return `<li data-find="${h(norm(`${x.n} ${x.s}`))}" class="${a ? 'gone' : ''}" ${pupilHit(x, q) ? '' : 'hidden'}><span><b>${h(x.n)}</b><small>${h(x.s)}، ${h(x.g.split(' ')[0])}</small></span>${!e ? '<em>لا اختبار له</em>' : ed ? `<button class="ab" data-a="abs" data-id="${h(e.id)}" data-s="${h(x.s)}" aria-pressed="${!!a}" aria-label="غياب ${h(x.n)}">${a ? 'غائب' : 'حاضر'}</button>` : `<em>${a ? 'غائب' : ''}</em>`}</li>`; };
+  return `<div class="sheethead"><h2>الطلاب والغياب<small>${l.length} طالبًا في ${count(nos.length, 'لجنة واحدة', 'لجنتين', 'لجان', 'لجنة')}. ابحث عن أي طالب لتعرف لجنته.</small></h2>${edit}</div>
+  <input id="pfind" type="search" placeholder="اسم الطالب أو رقم الجلوس" aria-label="ابحث باسم الطالب أو رقم الجلوس" autocomplete="off" value="${h(V.q || '')}">
+  ${ss.length ? `<div class="sess" role="group" aria-label="اختبار الغياب">${ss.map(x => { const [d, p] = x.split('/'); return `<button data-a="sess" data-x="${x}" aria-pressed="${x === se}"><b>${wday(d)}</b><small>${greg(d)}${multi ? `، ${p === '2' ? 'الثانية' : 'الأولى'}` : ''}</small></button>`; }).join('')}</div>
+  <div class="abssum" ${q ? 'hidden' : ''}><p><b>${gone.length ? `الغائبون: ${gone.length}` : 'لا غياب مسجل'}</b> في ${ex.filter(e => !V.grade || e.grade === V.grade).map(e => `${h(e.subject)} (${h(e.grade.split(' ')[0])})`).join('، ')}</p>${gone.length ? `<ul>${gone.map(x => `<li><b>${h(x.n)}</b> لجنة ${h(x.h)}، ${h(x.s)}، ${h(exOf(x).subject)}</li>`).join('')}</ul>` : ''}${ed ? '<p class="small">اضغط «حاضر» أمام الطالب الغائب ليتحول إلى «غائب».</p>' : ''}</div>` : ''}
+  <p class="quiet" id="nopupil" hidden>لا يوجد طالب بهذا الاسم أو الرقم.</p>
+  <div class="phalls">${nos.map(n => { const m = l.filter(x => x.h === n), hl = hs.find(x => String(x.no) === String(n)), a = m.filter(x => gone.includes(x)).length, hit = q && m.some(x => pupilHit(x, q)); return m.length ? `<details class="ph" data-h="${h(n)}" ${hit || (!q && V.open && V.open[V.sec + n]) ? 'open' : ''} ${q && !hit ? 'hidden' : ''}><summary><b>لجنة ${h(n)}</b><span>${hl ? h(hl.place) : ''}</span><em class="${a ? 'has' : ''}">${a ? `غائب ${a} من ${m.length}` : `${m.length} طالبًا`}</em></summary><ul>${m.map(row).join('')}</ul></details>` : ''; }).join('')}</div>`;
+}
 /* تكاليف المعلمين: القائمة في قاعدة البيانات، وصورة كل تكليف في مستند مستقل لا يفتحه إلا أعضاء المنصة */
 const plain = x => x.replace(/\s*\(.*\)\s*/g, '').trim();
 const secOf = g => Object.keys(SEC).find(k => SEC[k].grades.includes(g));
@@ -301,6 +322,7 @@ const shrink = async file => {
 const LIBS = {
   files: { t: 'ملفات الكنترول', d: 'اسم الملف | الرابط | التصنيف | رقم الخطوة (اختياري، مثل 7,8) | متوسط أو ثانوي أو الكل', out: f => [f.n, f.u, f.c, f.s.join(','), KN[f.k]], in: c => { const s = (c[3] || '').split(/[,،]/).map(Number).filter(Boolean), k = Object.keys(KN).find(x => KN[x] === (c[4] || 'الكل')); return c[0] && okUrl(c[1] || '') && k && s.every(n => n >= 1 && n <= 14) ? { n: c[0], u: c[1], c: c[2] || 'النماذج', s, k } : null; } },
   assign: { t: 'تكاليف المعلمين', d: 'المعلم | المادة | الصف | رقم صورة التكليف (اختياري)', out: a => [a.t, a.m, a.g, a.p || ''], in: c => c[0] && c[1] && secOf(c[2]) && /^\d{0,3}$/.test(c[3] || '') ? { t: c[0], m: c[1], g: c[2], p: +(c[3] || 0) } : null },
+  pupils: { t: 'الطلاب ولجانهم', d: 'رقم الجلوس | اسم الطالب | رقم اللجنة | الصف', out: x => [x.s, x.n, x.h, x.g], in: c => /^\d{3,12}$/.test(c[0] || '') && c[1] && /^\d{1,3}$/.test(c[2] || '') && secOf(c[3]) ? { s: c[0], n: c[1].slice(0, 90), h: +c[2], g: c[3] } : null },
   halls: { t: 'لجان الاختبار', d: 'رقم اللجنة | المقر | عدد الأول | عدد الثاني | عدد الثالث (للمتوسط)', out: x => [x.no, x.place, ...x.c], in: c => { const n = [2, 3, 4].map(i => Number(c[i] || 0)); return c[0] && n.every(v => Number.isInteger(v) && v >= 0) ? { no: c[0], place: c[1] || '', c: n } : null; } },
   decl: { t: 'إقرارات إنهاء المنهج', d: 'المعلم | المادة | الصف | الفصول (اختياري) | رقم صورة الإقرار (اختياري) | ملاحظة (اختيارية)', out: a => [a.t, a.m, a.g, a.c, a.p || '', a.x], in: c => c[0] && c[1] && secOf(c[2]) && /^\d{0,3}$/.test(c[4] || '') ? { t: c[0], m: c[1], g: c[2], c: c[3] || '', p: +(c[4] || 0), x: c[5] || '' } : null },
   team: { t: 'فرق العمل', d: 'اسم اللجنة | الاسم | الصفة | المهمة (اختياري) | رقم صورة القرار (اختياري)', out: x => [x.t, x.n, x.r, x.w || '', x.p || ''], in: c => c[0] && c[1] && /^\d{0,3}$/.test(c[4] || '') ? { t: c[0], n: c[1], r: c[2] || 'عضو', w: c[3] || '', p: +(c[4] || 0) } : null }
@@ -412,6 +434,8 @@ const ACT = {
   rmmember: d => run(() => store.removeMember(d.id), 'أُزيل العضو').then(ok => { if (ok) { $('#dlg').dataset.k = ''; dlg({ k: 'admin' }); } }),
   rec: d => { const e = S.exams.find(x => x.id === d.id); setRec(d.id, { [d.x]: !recOf(e)[d.x] }); },
   recfull: d => { const e = S.exams.find(x => x.id === d.id); setRec(d.id, Object.fromEntries(recNeed(e).map(([k]) => [k, true]))); },
+  sess: d => { V.sess = d.x; paint(); },
+  abs: d => { const e = S.exams.find(x => x.id === d.id); store.setAbs(d.id, d.s, !absOf(e)[d.s]).catch(er => { console.error(er); toast(errText(er), true); }); },
   recnote: d => dlg({ k: 'recnote', id: d.id }),
   recall: () => { const l = examsOf(V.sec).filter(e => (!V.grade || e.grade === V.grade) && recFull(e) && doneCount(e) < 2); return run(async () => { for (const e of l) await store.setSteps(e.id, doneCount(e) + 1, recOf(e).cp ? 3 : 2, true, ''); }, `اعتُمد استلام ${nExams(l.length)}`).then(ok => ok && FX.burst(120, col(2))); },
   print: () => window.print(), show: () => show(true), unshow: () => show(false),
@@ -459,9 +483,15 @@ document.addEventListener('change', async e => {
     return;
   }
   if (e.target.id === 'f-libfile' && e.target.files[0]) $('#f-lib').value = (await e.target.files[0].text()).trim(); });
+document.addEventListener('toggle', e => { const d = e.target; if (d.classList && d.classList.contains('ph') && !V.q) (V.open = V.open || {})[V.sec + d.dataset.h] = d.open; }, true);
 document.addEventListener('input', e => {
+  if (e.target.id === 'pfind') {
+    V.q = e.target.value; const q = norm(V.q.trim()); let any = false;
+    document.querySelectorAll('.ph').forEach(d => { let n = 0; d.querySelectorAll('li').forEach(li => { li.hidden = !!q && !q.split(/\s+/).every(w => li.dataset.find.includes(w)); if (!li.hidden) n++; }); d.hidden = !n; any = any || n; d.open = q ? !!n : !!(V.open && V.open[V.sec + d.dataset.h]); });
+    $('#nopupil').hidden = !!any; const sm = $('.abssum'); if (sm) sm.hidden = !!q; return;
+  }
   if (e.target.id !== 'find') return;
-  const norm = s => s.replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي'), q = norm(e.target.value.trim()); let any = false;
+  const q = norm(e.target.value.trim()); let any = false;
   document.querySelectorAll('.cat').forEach(c => { let n = 0; c.querySelectorAll('li').forEach(li => { li.hidden = !norm(li.dataset.find).includes(q); if (!li.hidden) n++; }); c.hidden = !n; any = any || n; });
   $('#nofind').hidden = !!any;
 });

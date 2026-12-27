@@ -75,6 +75,11 @@ const demo = {
     }
     this.keep();
   },
+  async setAbs(id, seat, on) {
+    const e = S.exams.find(x => x.id === id), a = { ...(e.steps && e.steps.abs) };
+    if (on) a[seat] = { by: S.user.name, at: Date.now() }; else delete a[seat];
+    e.steps = { ...e.steps, abs: a }; this.keep();
+  },
   async setRec(id, p) {
     const e = S.exams.find(x => x.id === id);
     e.steps = { ...e.steps, rec: { ...(e.steps && e.steps.rec), ...p, by: S.user.name, at: Date.now() } };
@@ -140,6 +145,9 @@ const live = {
       }
       tx.update(ref, up);
     });
+  },
+  setAbs(id, seat, on) {
+    return this.F.updateDoc(this.F.doc(this.db, 'exams', id), { [`steps.abs.${seat}`]: on ? { by: S.user.name, at: Date.now() } : this.F.deleteField(), updatedAt: Date.now() });
   },
   setRec(id, p) {
     const up = { 'steps.rec.by': S.user.name, 'steps.rec.at': Date.now(), updatedAt: Date.now() };
