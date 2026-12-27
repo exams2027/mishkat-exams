@@ -20,6 +20,11 @@ const SEC = {
   mid: { name: 'المتوسط', grades: ['الأول المتوسط', 'الثاني المتوسط', 'الثالث المتوسط'], subjects: ['القرآن الكريم والدراسات الإسلامية', 'لغتي الخالدة', 'الرياضيات', 'العلوم', 'الدراسات الاجتماعية', 'اللغة الإنجليزية', 'المهارات الرقمية'] },
   sec: { name: 'الثانوي', grades: ['الأول الثانوي', 'الثاني الثانوي'], subjects: ['القرآن الكريم وتفسيره', 'الرياضيات', 'الكفايات اللغوية', 'اللغة الإنجليزية', 'الفيزياء', 'الكيمياء', 'الأحياء', 'التقنية الرقمية'] }
 };
+const TIC = {
+  wheel: 'M12 3a9 9 0 1 0 .1 0M12 8a4 4 0 1 0 .1 0M12 3v5M12 16v5M3 12h5M16 12h5', tracks: 'M4 6h16M4 12h16M4 18h16M8 4v4M15 10v4M10 16v4', dates: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M8 14h3M14 14h2',
+  recv: 'M4 13v7h16v-7M4 13l3-9h10l3 9M4 13h5l1 3h4l1-3h5', assign: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5', halls: 'M9 5a3 3 0 1 0 .1 0M3 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2M16 5.500a3 3 0 0 1 0 5.500M18 14a5 5 0 0 1 3 4v2',
+  pupils: 'M12 4 2 9l10 5 10-5zM6 11.500V16c3 3 9 3 12 0v-4.500M22 9v6', files: 'M3 6h7l2 2h9v12H3zM3 12h18', log: 'M12 4a8 8 0 1 0 .1 0M12 8v4l3 2'
+};
 const TABS = [['wheel', 'لوحة المتابعة'], ['tracks', 'تفاصيل المواد'], ['dates', 'جدول الاختبارات'], ['recv', 'كشاف الاستلام'], ['assign', 'التكاليف والإقرارات'], ['halls', 'اللجان وفرق العمل'], ['pupils', 'الطلاب والغياب'], ['files', 'ملفات الكنترول'], ['log', 'سجل الحركة']];
 const ROLES = { admin: 'مدير المنصة', editor: 'يعتمد الخطوات', viewer: 'مشاهدة فقط' };
 const PREVIEW = !!window.PREVIEW;
@@ -151,7 +156,7 @@ function section() {
   <section class="field"><div class="fieldtop"><div><h1>${V.show ? `اختبارات القسم ${SEC[sec].name}` : `القسم ${SEC[sec].name}`}</h1>
     <p>${all.length ? `أُنجزت ${steps} خطوة من ${list.length * 14}${late ? `، و<b class="late">${nLate(late)}</b>` : '، والسير في موعده'}` : `${h(S.settings.term)} ${h(S.settings.year)}هـ`}</p></div>
     ${V.show ? `<div class="clock" id="clock"></div><button class="ghost" data-a="unshow">إنهاء العرض</button>` : `<div class="chips" role="group" aria-label="الصف"><button data-a="grade" data-g="" aria-pressed="${!V.grade}">كل الصفوف</button>${SEC[sec].grades.map(g => `<button data-a="grade" data-g="${h(g)}" aria-pressed="${V.grade === g}">${g.split(' ')[0]}</button>`).join('')}</div>`}</div>
-    ${V.show ? '' : `<nav class="tabs" aria-label="العرض">${TABS.map(([k, t]) => `<button data-a="tab" data-t="${k}" ${V.tab === k ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav>`}
+    ${V.show ? '' : `<nav class="tabs" aria-label="العرض">${TABS.map(([k, t]) => `<button data-a="tab" data-t="${k}" ${V.tab === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${TIC[k]}"/></svg><span>${t}</span></button>`).join('')}</nav>`}
     ${all.length && (V.tab === 'wheel' || V.show) ? wheel(list) : ''}</section>
   ${body}${all.length && V.tab === 'wheel' && !V.show ? `<main class="sheet two">${nowList(list)}${dayList(list)}</main>` : ''}
   <footer class="foot"><span>${h(S.settings.school)}</span>${S.settings.director ? `<span>مدير المدرسة ورئيس لجنة التحصيل الدراسي: ${h(S.settings.director)}</span>` : ''}</footer>`;
