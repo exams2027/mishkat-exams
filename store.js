@@ -75,9 +75,14 @@ const demo = {
     }
     this.keep();
   },
-  async setAbs(id, seat, on) {
+  async patchSteps(id, o) {
+    const e = S.exams.find(x => x.id === id); e.steps = JSON.parse(JSON.stringify(e.steps || {}));
+    for (const k in o) { const p = k.split('.'), z = p.pop(); let t = e.steps; for (const x of p) t = t[x] = t[x] || {}; if (o[k] === null) delete t[z]; else t[z] = o[k]; }
+    this.keep();
+  },
+  async setAbs(id, seat, st) {
     const e = S.exams.find(x => x.id === id), a = { ...(e.steps && e.steps.abs) };
-    if (on) a[seat] = { by: S.user.name, at: Date.now() }; else delete a[seat];
+    if (st) a[seat] = { by: S.user.name, at: Date.now(), ...(st === 2 ? { l: 1 } : {}) }; else delete a[seat];
     e.steps = { ...e.steps, abs: a }; this.keep();
   },
   async setRec(id, p) {
@@ -146,8 +151,12 @@ const live = {
       tx.update(ref, up);
     });
   },
-  setAbs(id, seat, on) {
-    return this.F.updateDoc(this.F.doc(this.db, 'exams', id), { [`steps.abs.${seat}`]: on ? { by: S.user.name, at: Date.now() } : this.F.deleteField(), updatedAt: Date.now() });
+  patchSteps(id, o) {
+    const up = { updatedAt: Date.now() }; for (const k in o) up['steps.' + k] = o[k] === null ? this.F.deleteField() : o[k];
+    return this.F.updateDoc(this.F.doc(this.db, 'exams', id), up);
+  },
+  setAbs(id, seat, st) {
+    return this.F.updateDoc(this.F.doc(this.db, 'exams', id), { [`steps.abs.${seat}`]: st ? { by: S.user.name, at: Date.now(), ...(st === 2 ? { l: 1 } : {}) } : this.F.deleteField(), updatedAt: Date.now() });
   },
   setRec(id, p) {
     const up = { 'steps.rec.by': S.user.name, 'steps.rec.at': Date.now(), updatedAt: Date.now() };

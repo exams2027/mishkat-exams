@@ -23,9 +23,9 @@ const SEC = {
 const TIC = {
   wheel: 'M12 3a9 9 0 1 0 .1 0M12 8a4 4 0 1 0 .1 0M12 3v5M12 16v5M3 12h5M16 12h5', tracks: 'M4 6h16M4 12h16M4 18h16M8 4v4M15 10v4M10 16v4', dates: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M8 14h3M14 14h2',
   recv: 'M4 13v7h16v-7M4 13l3-9h10l3 9M4 13h5l1 3h4l1-3h5', assign: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5', halls: 'M9 5a3 3 0 1 0 .1 0M3 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2M16 5.500a3 3 0 0 1 0 5.500M18 14a5 5 0 0 1 3 4v2',
-  pupils: 'M12 4 2 9l10 5 10-5zM6 11.500V16c3 3 9 3 12 0v-4.500M22 9v6', files: 'M3 6h7l2 2h9v12H3zM3 12h18', log: 'M12 4a8 8 0 1 0 .1 0M12 8v4l3 2'
+  daily: 'M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z', pupils: 'M12 4 2 9l10 5 10-5zM6 11.500V16c3 3 9 3 12 0v-4.500M22 9v6', files: 'M3 6h7l2 2h9v12H3zM3 12h18', log: 'M12 4a8 8 0 1 0 .1 0M12 8v4l3 2'
 };
-const TABS = [['wheel', 'لوحة المتابعة'], ['tracks', 'تفاصيل المواد'], ['dates', 'جدول الاختبارات'], ['recv', 'كشاف الاستلام'], ['assign', 'التكاليف والإقرارات'], ['halls', 'اللجان وفرق العمل'], ['pupils', 'الطلاب والغياب'], ['files', 'ملفات الكنترول'], ['log', 'سجل الحركة']];
+const TABS = [['wheel', 'لوحة المتابعة'], ['tracks', 'تفاصيل المواد'], ['dates', 'جدول الاختبارات'], ['recv', 'كشاف الاستلام'], ['assign', 'التكاليف والإقرارات'], ['halls', 'اللجان وفرق العمل'], ['pupils', 'الطلاب والغياب'], ['files', 'ملفات الكنترول'], ['log', 'سجل الحركة'], ['daily', 'الاستمارة اليومية']];
 const ROLES = { admin: 'مدير المنصة', editor: 'يعتمد الخطوات', viewer: 'مشاهدة فقط' };
 const PREVIEW = !!window.PREVIEW;
 
@@ -78,12 +78,12 @@ function paint() {
   if (!S.ready) return;
   const fresh = V.fresh; V.fresh = false;
   document.body.className = [S.me ? V.sec || 'home' : 'login', V.show ? 'show' : '', PREVIEW ? 'preview' : '', fresh ? 'fresh' : ''].join(' ');
-  const keep = tokenSpots(), y = scrollY, foc = document.activeElement && document.activeElement.id === 'pfind' ? document.activeElement.selectionStart : -1;
+  const keep = tokenSpots(), y = scrollY, ae = document.activeElement, fid = ae && /^(pfind|d-(notes|prevnote|visitor))$/.test(ae.id) ? ae.id : '', foc = fid ? ae.selectionStart : -1;
   app.innerHTML = !S.me ? gate() : V.sec ? section() : home();
   if (S.me && V.sec) moveTokens(keep);
   if (V.sec === 'sec' || V.sec === 'mid') document.querySelectorAll('.card').forEach(c => c.classList.toggle('busy', +c.dataset.w > 0));
   scrollTo(0, y); FX.after(fresh);
-  if (foc >= 0 && $('#pfind')) { $('#pfind').focus({ preventScroll: true }); $('#pfind').setSelectionRange(foc, foc); }
+  const fe = fid && document.getElementById(fid); if (fe) { fe.focus({ preventScroll: true }); fe.setSelectionRange(foc, foc); }
   if (V.dlg) openDlg();
 }
 function gate() {
@@ -150,7 +150,7 @@ function section() {
   const sec = V.sec, all = examsOf(sec), list = all.filter(e => !V.grade || e.grade === V.grade);
   const late = list.filter(isLate).length, steps = list.reduce((a, e) => a + doneCount(e), 0);
   const other = sec === 'mid' ? 'sec' : 'mid';
-  const body = ['files', 'halls', 'assign', 'pupils'].includes(V.tab) ? `<main class="sheet">${{ files, halls, assign, pupils }[V.tab]()}</main>` : !all.length ? empty() : V.tab === 'wheel' || V.show ? '' : `<main class="sheet">${{ tracks, dates, recv, log: logView }[V.tab](list)}</main>`;
+  const body = ['files', 'halls', 'assign', 'pupils', 'daily'].includes(V.tab) ? `<main class="sheet">${{ files, halls, assign, pupils, daily }[V.tab]()}</main>` : !all.length ? empty() : V.tab === 'wheel' || V.show ? '' : `<main class="sheet">${{ tracks, dates, recv, log: logView }[V.tab](list)}</main>`;
   return `${demoBar()}<header class="bar"><button class="brand" data-a="home" aria-label="الشاشة الرئيسة"><img src="assets/logo.png?v=4" alt=""><span>${h(S.settings.school)}</span></button>
     <div class="swap" role="group" aria-label="القسم"><button aria-pressed="${sec === 'mid'}" data-a="go" data-sec="mid">المتوسط</button><button aria-pressed="${sec === 'sec'}" data-a="go" data-sec="sec">الثانوي</button></div>${tools()}</header>
   <section class="field"><div class="fieldtop"><div><h1>${V.show ? `اختبارات القسم ${SEC[sec].name}` : `القسم ${SEC[sec].name}`}</h1>
@@ -285,15 +285,63 @@ function pupils() {
   if (!all.length) return `<div class="sheethead"><h2>الطلاب والغياب</h2>${edit}</div><p class="quiet">لم تُضف أسماء طلاب القسم ${SEC[V.sec].name} بعد.</p>`;
   const ss = sessions(), se = ss.includes(V.sess) ? V.sess : ss.find(x => x.slice(0, 10) >= today()) || ss[ss.length - 1] || '', ex = se ? examsOf(V.sec).filter(e => sessOf(e) === se) : [], exOf = x => ex.find(e => e.grade === x.g), multi = ss.some((x, i) => i && x.slice(0, 10) === ss[i - 1].slice(0, 10));
   V.sess = se;
-  const l = all.filter(x => !V.grade || x.g === V.grade), q = norm((V.q || '').trim()), nos = [...new Set(all.map(x => x.h))].sort((a, b) => a - b), gone = l.filter(x => { const e = exOf(x); return e && absOf(e)[x.s]; });
-  const row = x => { const e = exOf(x), a = e && absOf(e)[x.s]; return `<li data-find="${h(norm(`${x.n} ${x.s}`))}" class="${a ? 'gone' : ''}" ${pupilHit(x, q) ? '' : 'hidden'}><span><b>${h(x.n)}</b><small>${h(x.s)}، ${h(x.g.split(' ')[0])}</small></span>${!e ? '<em>لا اختبار له</em>' : ed ? `<button class="ab" data-a="abs" data-id="${h(e.id)}" data-s="${h(x.s)}" aria-pressed="${!!a}" aria-label="غياب ${h(x.n)}">${a ? 'غائب' : 'حاضر'}</button>` : `<em>${a ? 'غائب' : ''}</em>`}</li>`; };
+  const l = all.filter(x => !V.grade || x.g === V.grade), q = norm((V.q || '').trim()), nos = [...new Set(all.map(x => x.h))].sort((a, b) => a - b), gone = l.filter(x => { const e = exOf(x), a = e && absOf(e)[x.s]; return a && !a.l; });
+  const lates = l.filter(x => { const e = exOf(x), a = e && absOf(e)[x.s]; return a && a.l; });
+  const row = x => { const e = exOf(x), m = e && absOf(e)[x.s], a = m && !m.l, t = m ? (m.l ? 'متأخر' : 'غائب') : 'حاضر'; return `<li data-find="${h(norm(`${x.n} ${x.s}`))}" class="${a ? 'gone' : m ? 'late' : ''}" ${pupilHit(x, q) ? '' : 'hidden'}><span><b>${h(x.n)}</b><small>${h(x.s)}، ${h(x.g.split(' ')[0])}</small></span>${!e ? '<em>لا اختبار له</em>' : ed ? `<button class="ab" data-a="abs" data-id="${h(e.id)}" data-s="${h(x.s)}" data-st="${m ? (m.l ? 2 : 1) : 0}" aria-label="${h(x.n)}: ${t}">${t}</button>` : `<em>${m ? t : ''}</em>`}</li>`; };
   return `<div class="sheethead"><h2>الطلاب والغياب<small>${l.length} طالبًا في ${count(nos.length, 'لجنة واحدة', 'لجنتين', 'لجان', 'لجنة')}. ابحث عن أي طالب لتعرف لجنته.</small></h2>${edit}</div>
   <input id="pfind" type="search" placeholder="اسم الطالب أو رقم الجلوس" aria-label="ابحث باسم الطالب أو رقم الجلوس" autocomplete="off" value="${h(V.q || '')}">
   ${ss.length ? `<div class="sess" role="group" aria-label="اختبار الغياب">${ss.map(x => { const [d, p] = x.split('/'); return `<button data-a="sess" data-x="${x}" aria-pressed="${x === se}"><b>${wday(d)}</b><small>${greg(d)}${multi ? `، ${p === '2' ? 'الثانية' : 'الأولى'}` : ''}</small></button>`; }).join('')}</div>
-  <div class="abssum" ${q ? 'hidden' : ''}><p><b>${gone.length ? `الغائبون: ${gone.length}` : 'لا غياب مسجل'}</b> في ${ex.filter(e => !V.grade || e.grade === V.grade).map(e => `${h(e.subject)} (${h(e.grade.split(' ')[0])})`).join('، ')}</p>${gone.length ? `<ul>${gone.map(x => `<li><b>${h(x.n)}</b> لجنة ${h(x.h)}، ${h(x.s)}، ${h(exOf(x).subject)}</li>`).join('')}</ul>` : ''}${ed ? '<p class="small">اضغط «حاضر» أمام الطالب الغائب ليتحول إلى «غائب».</p>' : ''}</div>` : ''}
+  <div class="abssum" ${q ? 'hidden' : ''}><p><b>${gone.length ? `الغائبون: ${gone.length}` : 'لا غياب مسجل'}</b> في ${ex.filter(e => !V.grade || e.grade === V.grade).map(e => `${h(e.subject)} (${h(e.grade.split(' ')[0])})`).join('، ')}</p>${gone.length ? `<ul>${gone.map(x => `<li><b>${h(x.n)}</b> لجنة ${h(x.h)}، ${h(x.s)}، ${h(exOf(x).subject)}</li>`).join('')}</ul>` : ''}${lates.length ? `<p><b>المتأخرون: ${lates.length}</b></p><ul>${lates.map(x => `<li><b>${h(x.n)}</b> لجنة ${h(x.h)}، ${h(x.s)}، ${h(exOf(x).subject)}</li>`).join('')}</ul>` : ''}${ed ? '<p class="small">اضغط «حاضر» أمام الطالب مرة ليصبح «غائب»، ومرة ثانية ليصبح «متأخر».</p>' : ''}</div>` : ''}
   <p class="quiet" id="nopupil" hidden>لا يوجد طالب بهذا الاسم أو الرقم.</p>
   <div class="phalls">${nos.map(n => { const m = l.filter(x => x.h === n), hl = hs.find(x => String(x.no) === String(n)), a = m.filter(x => gone.includes(x)).length, hit = q && m.some(x => pupilHit(x, q)); return m.length ? `<details class="ph" data-h="${h(n)}" ${hit || (!q && V.open && V.open[V.sec + n]) ? 'open' : ''} ${q && !hit ? 'hidden' : ''}><summary><b>لجنة ${h(n)}</b><span>${hl ? h(hl.place) : ''}</span><em class="${a ? 'has' : ''}">${a ? `غائب ${a} من ${m.length}` : `${m.length} طالبًا`}</em></summary><ul>${m.map(row).join('')}</ul></details>` : ''; }).join('')}</div>`;
 }
+/* الاستمارة اليومية: نموذج إدارة المجمعات معبأً من المنصة. إجابات كل مادة في steps.day، وبيانات اليوم في steps.form لأول مواده */
+const PRE = [['task', 'تكليف المعلمين رسمياً بوضع الأسئلة'], ['mix', 'تنوع الصفوف في القاعة باستثناء (ب)'], ['mins', 'إعداد محاضر أعمال الاختبارات'], ['rooms', 'تهيئة قاعات اختبارات الطلاب'], ['coms', 'تشكيل لجان الاختبارات'], ['obsl', 'إعداد كشوف بأسماء الملاحظين وتوقيعهم'], ['lists', 'إعداد قوائم الطلاب وإبرازها'], ['hq', 'تجهيز مقر لجان أعمال الاختبارات'], ['work', 'رصد درجات أعمال السنة لجميع المواد']];
+const QS = [['obs', 'كفاية الملاحظين'], ['open', 'تفعيل محضر فتح المظاريف'], ['start', 'بدء الاختبار في موعده'], ['sign', 'توقيع الطلاب على كشوف المناداة بعد مضي نصف الوقت']];
+const hijNum = d => { const q = {}; new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(fromIso(d)).forEach(x => q[x.type] = parseInt(x.value, 10)); return q; };
+const daysOf = sec => [...new Set(examsOf(sec).map(e => e.date).filter(Boolean))].sort();
+const dayExams = (sec, d) => examsOf(sec).filter(e => e.date === d).sort((a, b) => a.period - b.period || SEC[sec].grades.indexOf(a.grade) - SEC[sec].grades.indexOf(b.grade));
+const formOf = l => (l.find(e => e.steps && e.steps.form) || { steps: {} }).steps.form || {};
+const yn = v => v === 1 ? 'نعم' : v === 0 ? 'لا' : '';
+function dayData(sec, d) {
+  const l = dayExams(sec, d), f = formOf(l), all = examsOf(sec), pu = S.lib['pupils' + sec] || [], hs = S.lib['halls' + sec] || [], first = daysOf(sec)[0] === d;
+  const auto = { task: all.length && all.every(e => doneCount(e) >= 1), mix: hs.length && hs.every(x => x.c.filter(Boolean).length > 1), coms: (S.lib['team' + sec] || []).length, lists: pu.length };
+  const pre = Object.fromEntries(PRE.map(([k]) => [k, f.p && k in f.p ? (f.p[k] < 0 ? null : f.p[k]) : auto[k] ? 1 : null]));
+  const rows = l.map(e => { const a = absOf(e), k = (e.steps && e.steps.day) || {}, m = Object.values(a), g = pu.filter(x => x.g === e.grade).length, late = m.filter(x => x.l).length, gone = m.length - late, att = !!k.att || m.length > 0; return { e, g, late, gone, att, here: g - gone, q: Object.fromEntries(QS.map(([x]) => [x, x in k ? (k[x] < 0 ? null : k[x]) : x === 'open' && doneCount(e) >= 4 ? 1 : null])) }; });
+  const old = all.filter(e => e.date && e.date < d), n = s => old.filter(e => doneCount(e) >= s).length;
+  return { l, f, first, pre, rows, old, prev: [8, 8, 9, 10, 14].map(n) };
+}
+function dform(sec, d, cls) {
+  const x = dayData(sec, d), q = hijNum(d), per = p => { const r = x.rows.filter(y => (y.e.period === 2 ? 2 : 1) === p), n = Math.max(4, r.length); return Array.from({ length: n }, (_, i) => { const y = r[i]; return `<tr>${i ? '' : `<th rowspan="${n}">${p === 1 ? 'الأولى' : 'الثانية'}</th>`}${y ? `<td>${h(plain(y.e.subject))}</td><td>${h(y.e.grade.split(' ')[0])}</td><td>${y.att && y.g ? y.here : ''}</td><td>${y.att ? y.late : ''}</td><td>${y.att ? y.gone : ''}</td>${QS.map(([k]) => `<td>${yn(y.q[k])}</td>`).join('')}` : '<td></td>'.repeat(9)}</tr>`; }).join(''); };
+  const N = x.old.length, notes = String(x.f.notes || '').slice(0, 330);
+  return `<div class="dform ${cls}"><img src="assets/form-daily.jpg" alt=""><div class="dfin">
+    <h2>استمارة متابعة سير الاختبارات<br>${h(S.settings.term)} للعام الدراسي ${h(S.settings.year)}هـ</h2>
+    <h3>أولاً: بيانات أولية:</h3><table class="d1"><tr><th>المدرسة</th><th>المرحلة</th><th>اليوم</th><th>التاريخ</th></tr><tr><td>${h(schoolOf(sec))}</td><td>${sec === 'mid' ? 'المتوسطة' : 'الثانوية'}</td><td>${wday(d)}</td><td>${q.day} / ${q.month} / ${q.year}هـ</td></tr></table>
+    <h3>ثانياً: متابعة أعمال ما قبل الاختبارات (تتم تعبئتها في اليوم الأول فقط):</h3><table class="d2"><tr>${'<th rowspan="2">العنصر</th><th colspan="2">مدى التنفيذ</th>'.repeat(3)}</tr><tr>${'<th>نعم</th><th>لا</th>'.repeat(3)}</tr>${[0, 3, 6].map(i => `<tr>${PRE.slice(i, i + 3).map(([k, t]) => `<td>${t}</td><td class="ck">${x.first && x.pre[k] === 1 ? '✓' : ''}</td><td class="ck">${x.first && x.pre[k] === 0 ? '✓' : ''}</td>`).join('')}</tr>`).join('')}</table>
+    <h3>ثالثاً: متابعة سير الاختبارات:</h3><table class="d3"><tr><th rowspan="2">الفترة</th><th rowspan="2">المادة</th><th rowspan="2">الصف</th><th colspan="3">أعداد الطلاب</th>${QS.map(k => `<th rowspan="2">${k[1]}</th>`).join('')}</tr><tr><th>متقدمون</th><th>متأخرون</th><th>غائبون</th></tr>${per(1)}${per(2)}</table>
+    <h3>رابعاً: متابعة اختبارات الأيام السابقة:</h3><table class="d4"><tr><th>العنصر</th><th colspan="5">مدى إنجاز الأعمال في المواد التي تم اختبارها سابقاً</th><th rowspan="2">ملاحظات</th></tr><tr><th>عدد المواد</th><th>التصحيح</th><th>المراجعة</th><th>الرصد</th><th>التدقيق</th><th>الاعتماد</th></tr><tr><td>${N || 'لا يوجد'}</td>${x.prev.map(n => `<td>${!N ? '-' : n === N ? 'مكتمل' : `${n} من ${N}`}</td>`).join('')}<td>${h(x.f.prevnote || '')}</td></tr></table>
+    <h3>خامساً: ملحوظات وتوصيات:</h3><div class="dn">${h(notes)}</div>
+    <div class="dsg"><p>اسم المدير / <b>${h(S.settings.director)}</b></p><p>اسم الزائر / <b>${h(x.f.visitor || '')}</b></p><p>التوقيع / <b></b></p><p>التوقيع / <b></b></p></div></div></div>`;
+}
+function daily() {
+  const sec = V.sec, ds = daysOf(sec), ed = canEdit(sec); if (!ds.length) return '<p class="quiet">أضف تواريخ الاختبارات أولًا لتظهر الاستمارة.</p>';
+  if (!ds.includes(V.day)) V.day = ds.find(d => d >= today()) || ds[ds.length - 1];
+  const d = V.day, x = dayData(sec, d), o = sec === 'mid' ? 'sec' : 'mid', fid = (x.l.find(e => e.steps && e.steps.form) || x.l[0]).id, miss = [];
+  const pair = (id, k, v, t) => `<div class="yn"><span>${t}</span><span role="group" aria-label="${t}">${[[1, 'نعم'], [0, 'لا']].map(([n, w]) => `<button data-a="ans" data-id="${h(id)}" data-k="${k}" data-v="${n}" aria-pressed="${v === n}" ${ed ? '' : 'disabled'}>${w}</button>`).join('')}</span></div>`;
+  if (x.first && Object.values(x.pre).some(v => v === null)) miss.push('أعمال ما قبل الاختبارات');
+  x.rows.forEach(y => { const m = []; if (!y.att) m.push('حصر الغياب'); QS.forEach(([k, t]) => { if (y.q[k] === null) m.push(t.split(' بعد ')[0]); }); if (m.length) miss.push(`${plain(y.e.subject)} (${y.e.grade.split(' ')[0]}): ${m.join('، ')}`); });
+  const val = k => h(V.draft && V.draft[k + d + sec] !== undefined ? V.draft[k + d + sec] : x.f[k] || '');
+  const other = daysOf(o).includes(d);
+  return `<div class="sheethead"><h2>الاستمارة اليومية<small>استمارة متابعة سير الاختبارات. البيانات تأتي من المنصة، وتجيب أنت عن الباقي بنعم أو لا.</small></h2><div class="acts">${PREVIEW ? '' : `<button class="btn" data-a="pform" data-w="one">طباعة استمارة ${SEC[sec].name}</button>${other ? '<button class="btn line" data-a="pform" data-w="both">طباعة القسمين</button>' : ''}`}</div></div>
+  <div class="sess" role="group" aria-label="يوم الاستمارة">${ds.map(q => `<button data-a="day" data-d="${q}" aria-pressed="${q === d}"><b>${wday(q)}</b><small>${greg(q)}</small></button>`).join('')}</div>
+  <div class="dwrap"><div class="dctl">${miss.length ? `<div class="review"><h3>ينقص الاستمارة</h3><ul>${miss.map(m => `<li>${h(m)}</li>`).join('')}</ul></div>` : '<p class="dok">الاستمارة مكتملة وجاهزة للطباعة.</p>'}
+    ${x.rows.map(y => `<section><h3>${h(plain(y.e.subject))}<small>${h(y.e.grade)}، الفترة ${y.e.period === 2 ? 'الثانية' : 'الأولى'}</small></h3><p>${y.g ? `المسجلون ${y.g}. ${y.att ? `الحاضرون ${y.here}، المتأخرون ${y.late}، الغائبون ${y.gone}.` : 'لم يُحصر الغياب بعد.'}` : 'لم تُضف أسماء طلاب هذا الصف.'}</p>${ed ? `<div class="acts"><button class="mini line" data-a="toabs" data-x="${h(sessOf(y.e))}">تسجيل الغياب والتأخر</button>${y.late + y.gone ? '' : `<button class="mini ${y.att ? '' : 'line'}" data-a="ans" data-id="${h(y.e.id)}" data-k="day.att" data-v="1" aria-pressed="${y.att}">${y.att ? '✓ حضر الجميع' : 'حضر الجميع'}</button>`}<button class="mini line" data-a="allyes" data-id="${h(y.e.id)}">الكل نعم</button></div>` : ''}${QS.map(([k, t]) => pair(y.e.id, 'day.' + k, y.q[k], t)).join('')}</section>`).join('')}
+    ${x.first ? `<section><h3>أعمال ما قبل الاختبارات<small>تُعبأ في اليوم الأول فقط</small></h3>${PRE.map(([k, t]) => pair(fid, 'form.p.' + k, x.pre[k], t)).join('')}</section>` : ''}
+    <section><h3>ملحوظات اليوم</h3>${[['notes', 'ملحوظات وتوصيات', 330], ['prevnote', 'ملاحظات على الأيام السابقة', 60], ['visitor', 'اسم الزائر (اتركه فارغًا ليُكتب باليد)', 50]].map(([k, t, n]) => `<label>${t}${k === 'notes' ? `<textarea id="d-${k}" data-id="${h(fid)}" rows="3" maxlength="${n}" ${ed ? '' : 'disabled'}>${val(k)}</textarea>` : `<input id="d-${k}" data-id="${h(fid)}" maxlength="${n}" autocomplete="off" ${ed ? '' : 'disabled'} value="${val(k)}">`}</label>`).join('')}</section></div>
+    <div class="dprev"><p class="small">معاينة الورقة</p>${dform(sec, d, 'own')}${other ? dform(o, d, 'oth') : ''}</div></div>`;
+}
+const eff = (id, k) => { const e = S.exams.find(x => x.id === id), x = dayData(e.section, e.date), y = x.rows.find(y => y.e.id === id), n = k.split('.').pop(); return k === 'day.att' ? (y.att ? 1 : null) : k.startsWith('form.p.') ? x.pre[n] : y.q[n]; };
+const patch = (id, o) => store.patchSteps(id, o).catch(e => { console.error(e); toast(errText(e), true); });
 /* تكاليف المعلمين: القائمة في قاعدة البيانات، وصورة كل تكليف في مستند مستقل لا يفتحه إلا أعضاء المنصة */
 const plain = x => x.replace(/\s*\(.*\)\s*/g, '').trim();
 const secOf = g => Object.keys(SEC).find(k => SEC[k].grades.includes(g));
@@ -439,8 +487,13 @@ const ACT = {
   rmmember: d => run(() => store.removeMember(d.id), 'أُزيل العضو').then(ok => { if (ok) { $('#dlg').dataset.k = ''; dlg({ k: 'admin' }); } }),
   rec: d => { const e = S.exams.find(x => x.id === d.id); setRec(d.id, { [d.x]: !recOf(e)[d.x] }); },
   recfull: d => { const e = S.exams.find(x => x.id === d.id); setRec(d.id, Object.fromEntries(recNeed(e).map(([k]) => [k, true]))); },
+  day: d => { V.day = d.d; paint(); },
+  ans: d => { const v = eff(d.id, d.k); patch(d.id, { [d.k]: v === +d.v ? (d.k === 'day.att' ? null : d.k.startsWith('form.p.') || d.k === 'day.open' ? -1 : null) : +d.v }); },
+  allyes: d => patch(d.id, Object.fromEntries(QS.map(([k]) => ['day.' + k, 1]))),
+  toabs: d => { V.sess = d.x; nav(V.sec, 'pupils'); scrollTo(0, 0); },
+  pform: d => { document.body.dataset.pf = d.w; window.print(); },
   sess: d => { V.sess = d.x; paint(); },
-  abs: d => { const e = S.exams.find(x => x.id === d.id); store.setAbs(d.id, d.s, !absOf(e)[d.s]).catch(er => { console.error(er); toast(errText(er), true); }); },
+  abs: d => { store.setAbs(d.id, d.s, (+d.st + 1) % 3).catch(er => { console.error(er); toast(errText(er), true); }); },
   recnote: d => dlg({ k: 'recnote', id: d.id }),
   recall: () => { const l = examsOf(V.sec).filter(e => (!V.grade || e.grade === V.grade) && recFull(e) && doneCount(e) < 2); return run(async () => { for (const e of l) await store.setSteps(e.id, doneCount(e) + 1, recOf(e).cp ? 3 : 2, true, ''); }, `اعتُمد استلام ${nExams(l.length)}`).then(ok => ok && FX.burst(120, col(2))); },
   print: () => window.print(), show: () => show(true), unshow: () => show(false),
@@ -487,9 +540,11 @@ document.addEventListener('change', async e => {
     await run(async () => { for (const f of fs) { const p = parseInt(f.name, 10); const u = await shrink(f); await store.saveScan(p, u); SCAN[p] = u; } }, `رُفعت الصور: ${fs.length}`);
     return;
   }
+  if (/^d-(notes|prevnote|visitor)$/.test(e.target.id)) { const k = e.target.id.slice(2), v = e.target.value.trim(); patch(e.target.dataset.id, { ['form.' + k]: v }).then(() => { if (V.draft) delete V.draft[k + V.day + V.sec]; }); return; }
   if (e.target.id === 'f-libfile' && e.target.files[0]) $('#f-lib').value = (await e.target.files[0].text()).trim(); });
 document.addEventListener('toggle', e => { const d = e.target; if (d.classList && d.classList.contains('ph') && !V.q) (V.open = V.open || {})[V.sec + d.dataset.h] = d.open; }, true);
 document.addEventListener('input', e => {
+  if (/^d-(notes|prevnote|visitor)$/.test(e.target.id)) { (V.draft = V.draft || {})[e.target.id.slice(2) + V.day + V.sec] = e.target.value; return; }
   if (e.target.id === 'pfind') {
     V.q = e.target.value; const q = norm(V.q.trim()); let any = false;
     document.querySelectorAll('.ph').forEach(d => { let n = 0; d.querySelectorAll('li').forEach(li => { li.hidden = !!q && !q.split(/\s+/).every(w => li.dataset.find.includes(w)); if (!li.hidden) n++; }); d.hidden = !n; any = any || n; d.open = q ? !!n : !!(V.open && V.open[V.sec + d.dataset.h]); });
