@@ -23,9 +23,9 @@ const SEC = {
 const TIC = {
   wheel: 'M12 3a9 9 0 1 0 .1 0M12 8a4 4 0 1 0 .1 0M12 3v5M12 16v5M3 12h5M16 12h5', tracks: 'M4 6h16M4 12h16M4 18h16M8 4v4M15 10v4M10 16v4', dates: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M8 14h3M14 14h2',
   recv: 'M4 13v7h16v-7M4 13l3-9h10l3 9M4 13h5l1 3h4l1-3h5', assign: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5', halls: 'M9 5a3 3 0 1 0 .1 0M3 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2M16 5.500a3 3 0 0 1 0 5.500M18 14a5 5 0 0 1 3 4v2',
-  daily: 'M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z', pupils: 'M12 4 2 9l10 5 10-5zM6 11.500V16c3 3 9 3 12 0v-4.500M22 9v6', files: 'M3 6h7l2 2h9v12H3zM3 12h18', log: 'M12 4a8 8 0 1 0 .1 0M12 8v4l3 2'
+  marks: 'M5 3h10l4 4v14H5zM8 12l2.500 2.500L16 9M8 18h8', daily: 'M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z', pupils: 'M12 4 2 9l10 5 10-5zM6 11.500V16c3 3 9 3 12 0v-4.500M22 9v6', files: 'M3 6h7l2 2h9v12H3zM3 12h18', log: 'M12 4a8 8 0 1 0 .1 0M12 8v4l3 2'
 };
-const TABS = [['wheel', 'لوحة المتابعة'], ['tracks', 'تفاصيل المواد'], ['dates', 'جدول الاختبارات'], ['recv', 'كشاف الاستلام'], ['assign', 'التكاليف والإقرارات'], ['halls', 'اللجان وفرق العمل'], ['pupils', 'الطلاب والغياب'], ['files', 'ملفات الكنترول'], ['log', 'سجل الحركة'], ['daily', 'الاستمارة اليومية']];
+const TABS = [['wheel', 'لوحة المتابعة'], ['tracks', 'تفاصيل المواد'], ['dates', 'جدول الاختبارات'], ['recv', 'كشاف الاستلام'], ['assign', 'التكاليف والإقرارات'], ['halls', 'اللجان وفرق العمل'], ['pupils', 'الطلاب والغياب'], ['files', 'ملفات الكنترول'], ['log', 'سجل الحركة'], ['daily', 'الاستمارة اليومية'], ['marks', 'التصحيح والأرشيف']];
 const ROLES = { admin: 'مدير المنصة', editor: 'يعتمد الخطوات', viewer: 'مشاهدة فقط' };
 const PREVIEW = !!window.PREVIEW;
 
@@ -78,7 +78,7 @@ function paint() {
   if (!S.ready) return;
   const fresh = V.fresh; V.fresh = false;
   document.body.className = [S.me ? V.sec || 'home' : 'login', V.show ? 'show' : '', PREVIEW ? 'preview' : '', fresh ? 'fresh' : ''].join(' ');
-  const keep = tokenSpots(), y = scrollY, ae = document.activeElement, fid = ae && /^(pfind|d-(notes|prevnote|visitor))$/.test(ae.id) ? ae.id : '', foc = fid ? ae.selectionStart : -1;
+  const keep = tokenSpots(), y = scrollY, ae = document.activeElement, fid = ae && /^(pfind|mfind|d-(notes|prevnote|visitor))$/.test(ae.id) ? ae.id : '', foc = fid ? ae.selectionStart : -1;
   app.innerHTML = !S.me ? gate() : V.sec ? section() : home();
   if (S.me && V.sec) moveTokens(keep);
   if (V.sec === 'sec' || V.sec === 'mid') document.querySelectorAll('.card').forEach(c => c.classList.toggle('busy', +c.dataset.w > 0));
@@ -150,7 +150,7 @@ function section() {
   const sec = V.sec, all = examsOf(sec), list = all.filter(e => !V.grade || e.grade === V.grade);
   const late = list.filter(isLate).length, steps = list.reduce((a, e) => a + doneCount(e), 0);
   const other = sec === 'mid' ? 'sec' : 'mid';
-  const body = ['files', 'halls', 'assign', 'pupils', 'daily'].includes(V.tab) ? `<main class="sheet">${{ files, halls, assign, pupils, daily }[V.tab]()}</main>` : !all.length ? empty() : V.tab === 'wheel' || V.show ? '' : `<main class="sheet">${{ tracks, dates, recv, log: logView }[V.tab](list)}</main>`;
+  const body = ['files', 'halls', 'assign', 'pupils', 'daily', 'marks'].includes(V.tab) ? `<main class="sheet">${{ files, halls, assign, pupils, daily, marks }[V.tab]()}</main>` : !all.length ? empty() : V.tab === 'wheel' || V.show ? '' : `<main class="sheet">${{ tracks, dates, recv, log: logView }[V.tab](list)}</main>`;
   return `${demoBar()}<header class="bar"><button class="brand" data-a="home" aria-label="الشاشة الرئيسة"><img src="assets/logo.png?v=4" alt=""><span>${h(S.settings.school)}</span></button>
     <div class="swap" role="group" aria-label="القسم"><button aria-pressed="${sec === 'mid'}" data-a="go" data-sec="mid">المتوسط</button><button aria-pressed="${sec === 'sec'}" data-a="go" data-sec="sec">الثانوي</button></div>${tools()}</header>
   <section class="field"><div class="fieldtop"><div><h1>${V.show ? `اختبارات القسم ${SEC[sec].name}` : `القسم ${SEC[sec].name}`}</h1>
@@ -499,7 +499,7 @@ const ACT = {
   print: () => window.print(), show: () => show(true), unshow: () => show(false),
   reset: () => run(() => store.reset(), 'عادت البيانات التجريبية'), in: () => run(() => store.signIn()), out: () => run(() => store.signOut())
 };
-document.addEventListener('click', ev => { const b = ev.target.closest('[data-a]'); if (b) ACT[b.dataset.a](b.dataset); else if (ev.target === $('#dlg')) { if (!$('#dlg').querySelector('form')) closeDlg(); } });
+document.addEventListener('click', ev => { const b = ev.target.closest('[data-a]'); if (b) ACT[b.dataset.a](b.dataset, b); else if (ev.target === $('#dlg')) { if (!$('#dlg').querySelector('form')) closeDlg(); } });
 $('#dlg').addEventListener('close', () => { V.dlg = null; $('#dlg').dataset.k = ''; document.body.append(TOAST); });
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && V.show) show(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && V.show) show(false); });
@@ -555,5 +555,6 @@ document.addEventListener('input', e => {
   document.querySelectorAll('.cat').forEach(c => { let n = 0; c.querySelectorAll('li').forEach(li => { li.hidden = !norm(li.dataset.find).includes(q); if (!li.hidden) n++; }); c.hidden = !n; any = any || n; });
   $('#nofind').hidden = !!any;
 });
+Object.assign(ACT, MACT);
 route();
 store.start(paint).catch(e => { console.error(e); S.ready = true; S.error = errText(e); paint(); });

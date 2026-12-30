@@ -100,6 +100,7 @@ const demo = {
   async removeExam(id) { S.exams = S.exams.filter(e => e.id !== id); this.keep(); },
   async saveSettings(s) { S.settings = { ...S.settings, ...s }; this.keep(); },
   async saveLib(p) { S.lib = { ...S.lib, ...p }; this.keep(); },
+  marks: {}, imgs: {}, async getMark(id) { return this.marks[id]; }, async saveMark(id, m) { this.marks[id] = m; }, async getImg(k) { return this.imgs[k] ? 'data:image/webp;base64,' + this.imgs[k] : ''; }, async saveImg(k, b) { this.imgs[k] = b; },
   scans: {}, async getScan(p) { return this.scans[p]; }, async saveScan(p, u) { this.scans[p] = u; },
   async saveMember(m) { S.members = S.members.filter(x => x.email !== m.email).concat(m); this.keep(); },
   async removeMember(email) { S.members = S.members.filter(x => x.email !== email); this.keep(); },
@@ -176,6 +177,10 @@ const live = {
   saveLib(p) { return this.F.setDoc(this.F.doc(this.db, 'settings', 'library'), p, { merge: true }); },
   async getScan(p) { const s = await this.F.getDoc(this.F.doc(this.db, 'settings', `scan-${p}`)); return s.exists() ? s.data().u : ''; },
   saveScan(p, u) { return this.F.setDoc(this.F.doc(this.db, 'settings', `scan-${p}`), { u }); },
+  async getMark(id) { const s = await this.F.getDoc(this.F.doc(this.db, 'settings', `mark-${id}`)); return s.exists() ? JSON.parse(s.data().j) : null; },
+  saveMark(id, m) { return this.F.setDoc(this.F.doc(this.db, 'settings', `mark-${id}`), { j: JSON.stringify(m) }); },
+  async getImg(k) { const s = await this.F.getDoc(this.F.doc(this.db, 'settings', `ans-${k}`)); return s.exists() ? URL.createObjectURL(new Blob([s.data().b.toUint8Array()], { type: 'image/webp' })) : ''; },
+  saveImg(k, b) { return this.F.setDoc(this.F.doc(this.db, 'settings', `ans-${k}`), { b: this.F.Bytes.fromBase64String(b) }); },
   saveMember({ email, ...m }) { return this.F.setDoc(this.F.doc(this.db, 'members', email), m); },
   removeMember(email) { return this.F.deleteDoc(this.F.doc(this.db, 'members', email)); },
   signIn() { return this.A.signInWithPopup(this.auth, new this.A.GoogleAuthProvider()); },
@@ -189,6 +194,7 @@ function errText(e) {
   if (c.includes('popup-closed') || c.includes('cancelled-popup')) return 'أُغلقت نافذة الدخول قبل اكتمالها.';
   if (c.includes('popup-blocked')) return 'المتصفح منع نافذة الدخول. اسمح بالنوافذ المنبثقة لهذا الموقع.';
   if (c.includes('unavailable') || c.includes('network')) return 'لا يوجد اتصال بالإنترنت الآن.';
+  if (/[\u0600-\u06ff]/.test(c)) return c;
   return 'تعذّر تنفيذ الإجراء: ' + c;
 }
 const store = LIVE ? live : demo;
