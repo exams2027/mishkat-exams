@@ -356,10 +356,10 @@ function assign() {
   const miss = l.filter(a => !declOf(a.t, a.m, a.g)), notes = q.filter((d, i) => d.x && q.findIndex(x => x.p === d.p) === i);
   return `<div class="sheethead"><h2>التكاليف والإقرارات<small>${count(names.length, 'معلم واحد', 'معلمان', 'معلمين', 'معلمًا')}: من كُلّف بوضع الأسئلة، ومن أقرّ بإنهاء المنهج. الأزرار تفتح الأوراق الأصلية.</small></h2>${edit}</div>
   ${q.length && (miss.length || notes.length) ? `<div class="review"><h3>للمراجعة</h3><ul>${miss.map(a => `<li><b>${h(a.t)}</b>: لا يوجد إقرار بإنهاء مادة ${h(a.m)}، ${h(a.g)}</li>`).join('')}${notes.map(d => `<li><b>${h(d.t)}</b>: في ورقة الإقرار، ${h(d.x)}</li>`).join('')}</ul></div>` : ''}
-  <div class="teams asg">${names.map(n => { const g = l.filter(a => a.t === n), d = q.filter(a => a.t === n), x = g.find(a => a.p) || {}, y = d.find(a => a.p) || {}; return `<section><h3>${h(n)}</h3>
+  <div class="teams asg">${names.map(n => { const g = l.filter(a => a.t === n), d = q.filter(a => a.t === n), x = g.find(a => a.p) || {}, ys = [...new Set(d.map(a => a.p).filter(Boolean))]; return `<section><h3>${h(n)}</h3>
     ${g.length ? `<h4>كُلّف بوضع أسئلة</h4><ul>${g.map(a => `<li><b>${h(a.m)}</b><small>${h(a.g)}</small></li>`).join('')}</ul>` : ''}
     ${d.length ? `<h4>أقرّ بإنهاء منهج</h4><ul>${d.map(a => `<li><b>${h(a.m)}</b><small>${h(a.g)}${a.c ? `، ${/،/.test(a.c) ? 'الفصول' : 'الفصل'} ${h(a.c)}` : ''}</small></li>`).join('')}</ul>` : ''}
-    <div class="acts">${scanBtn(x.p, 'عرض التكليف')}${scanBtn(y.p, 'عرض الإقرار')}</div></section>`; }).join('')}</div>`;
+    <div class="acts">${scanBtn(x.p, 'عرض التكليف')}${ys.map((p, i) => scanBtn(p, ys.length > 1 ? `عرض الإقرار ${i + 1}` : 'عرض الإقرار')).join('')}</div></section>`; }).join('')}</div>`;
 }
 async function loadScan(p) {
   try { SCAN[p] = await store.getScan(p) || 'none'; } catch (e) { console.error(e); SCAN[p] = 'none'; }
