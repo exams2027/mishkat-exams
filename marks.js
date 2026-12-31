@@ -148,13 +148,20 @@ function keyPage(e, m) {
 }
 const barRow = (t, p, v, c = '') => `<li class="${c}"><span>${t}</span><i><u style="width:${Math.max(0, Math.min(100, p))}%"></u></i><b>${v}</b></li>`;
 function mStat(e, t) {
-  const mx = Math.max(1, ...t.bands.map(b => b[1])), low = t.v.filter(x => x.now / t.m.max < .5).reverse(), hard = t.qs.filter(q => q.pct !== null && q.pct < 60).sort((a, b) => a.pct - b.pct), li = x => `<li><b>${h(x.p ? x.p.n : x.s)}</b><span>${num(x.now)}</span></li>`;
-  return `<dl class="mnums">${[['المتوسط', num(t.avg)], ['الوسيط', num(t.med)], ['أعلى درجة', num(t.hi)], ['أدنى درجة', num(t.lo)], ['حصلوا على 50% فأكثر', `${Math.round(t.half)}%`]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
-  <div class="mgrid"><section><h3>توزيع الطلاب على الدرجات</h3><ul class="bars">${t.bands.map(([n, c]) => barRow(n, c / mx * 100, c)).join('')}</ul></section>
-  <section><h3>نسبة إتقان كل سؤال</h3><ul class="bars">${t.qs.map(q => barRow(`${h(q.n)}${q.t ? `<small>${h(q.t)}</small>` : ''}`, q.pct || 0, q.pct === null ? '' : `${Math.round(q.pct)}%`, q.pct !== null && q.pct < 60 ? 'low' : '')).join('')}</ul></section>
-  <section><h3>الأعلى درجة</h3><ol class="mrank">${t.v.slice(0, 5).map(li).join('')}</ol></section>
-  <section><h3>أقل من 50%</h3>${low.length ? `<ul class="mrank">${low.map(li).join('')}</ul>` : '<p>لا يوجد.</p>'}</section></div>
-  ${hard.length ? `<div class="review"><h3>أسئلة تحتاج إعادة شرح</h3><ul>${hard.map(q => `<li><b>${h(q.n)}</b>${q.t ? ` (${h(q.t)})` : ''}: الإتقان ${Math.round(q.pct)}%${q.zero ? `، و${count(q.zero, 'طالب واحد حصل', 'طالبان حصلا', 'طلاب حصلوا', 'طالبًا حصلوا')} على صفر` : ''}</li>`).join('')}</ul></div>` : ''}`;
+  const m = t.m, mx = Math.max(1, ...t.bands.map(b => b[1])), top = t.v.filter((x, i) => i < 5 || (x.now === t.v[4].now && i < 10)), low = t.v.filter(x => x.now / m.max < .5).reverse(), pc = v => `${Math.round(v)}%`;
+  const it = m.items ? m.items.map((x, i) => { const l = t.l.filter(r => r.r.g); return { q: m.qs[x.q].n, n: x.n, t: x.o && x.o['صح'] ? `الحكم على العبارة «${x.t}»` : x.t, pct: l.reduce((a, r) => a + (r.r.g[i] || 0), 0) / (l.length * x.max || 1) * 100, full: l.filter(r => (r.r.g[i] || 0) >= x.max).length, of: l.length }; }).sort((a, b) => a.pct - b.pct).slice(0, 6).filter(x => x.pct < 90) : [];
+  const hl = [...new Set(t.v.map(x => x.p && x.p.h).filter(Boolean))].sort((a, b) => a - b).map(k => { const v = t.v.filter(x => x.p && x.p.h === k); return { k, n: v.length, avg: v.reduce((a, x) => a + x.now, 0) / v.length }; });
+  const li = x => `<li><b>${h(x.p ? x.p.n : x.s)}</b><span>${num(x.now)}</span></li>`, lvl = p => p < 60 ? 'low' : p < 80 ? 'mid' : '', bq = [...t.qs].filter(q => q.pct !== null).sort((a, b) => b.pct - a.pct);
+  const say = t.n ? [`متوسط الصف ${num(t.avg)} من ${num(m.max)}، أي ${pc(t.avg / m.max * 100)}، وحصل ${pc(t.half)} من الطلاب على نصف الدرجة أو أكثر.`, bq.length > 1 ? `الأعلى إتقانًا ${h(bq[0].n)} (${pc(bq[0].pct)})، والأقل ${h(bq[bq.length - 1].n)} (${pc(bq[bq.length - 1].pct)}).` : '', it.length ? `أكثر ما يحتاج إعادة شرح: ${it.slice(0, 3).map(x => h(x.t)).join('، ثم ')}.` : ''].filter(Boolean) : [];
+  return `<div class="rdoc rstat">${repHead(e, t, 'تقرير تحليل الدرجات', [['المتوسط', num(t.avg)], ['الوسيط', num(t.med)], ['أعلى درجة', num(t.hi), 'g'], ['أدنى درجة', num(t.lo), 'w'], ['50% فأكثر', pc(t.half), 'g']])}
+  ${say.length ? `<ul class="rsay">${say.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
+  <div class="rgrid"><section><h4>توزيع الطلاب على الدرجات</h4><ul class="bars">${t.bands.map(([n, c], i) => barRow(n, c / mx * 100, c, i === 5 ? 'low' : i > 2 ? 'mid' : '')).join('')}</ul></section>
+  <section><h4>نسبة إتقان كل سؤال</h4><ul class="bars">${t.qs.map(q => barRow(`${h(q.n)}${q.t ? `<small>${h(q.t)}</small>` : ''}`, q.pct || 0, q.pct === null ? '' : pc(q.pct), q.pct === null ? '' : lvl(q.pct))).join('')}</ul></section>
+  ${it.length ? `<section class="wide"><h4>المهارات الأقل إتقانًا</h4><table class="mt"><thead><tr><th>المهارة</th><th>موضعها</th><th>الدرجة الكاملة</th><th>الإتقان</th></tr></thead><tbody>${it.map(x => `<tr><td>${ltr(x.t)}</td><td>${h(x.q)}، ${h(x.n)}</td><td>${x.full} من ${x.of}</td><td><span class="tag ${x.pct < 60 ? 'w' : 'm'}">${pc(x.pct)}</span></td></tr>`).join('')}</tbody></table></section>` : ''}
+  ${hl.length > 1 ? `<section class="wide"><h4>متوسط كل لجنة</h4><ul class="rhalls">${hl.map(x => `<li><small>لجنة ${h(x.k)}</small><b>${num(x.avg)}</b><small>${count(x.n, 'طالب واحد', 'طالبان', 'طلاب', 'طالبًا')}</small></li>`).join('')}</ul></section>` : ''}
+  <section><h4>الأعلى درجة</h4><ol class="mrank">${top.map(li).join('')}</ol></section>
+  <section><h4>أقل من 50%</h4>${low.length ? `<ul class="mrank lowr">${low.map(li).join('')}</ul>` : '<p>لا يوجد.</p>'}</section></div>
+  ${SIGN.replace('المصحح', 'معلم المادة')}</div>`;
 }
 function pages(e, s, n) {
   const k = i => `${e.id}-${s}-${i}`; for (let i = 1; i <= n; i++) if (!IMG[k(i)]) { IMG[k(i)] = 'load'; store.getImg(k(i)).then(u => { IMG[k(i)] = u || 'none'; paint(); }).catch(er => { console.error(er); IMG[k(i)] = 'none'; paint(); }); }
