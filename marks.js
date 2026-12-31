@@ -27,9 +27,10 @@ function recheck(e, m, r, keys) {
   m.qs.forEach((q, j) => { const l = m.items.map((x, i) => i).filter(i => m.items[i].q === j), g = l.reduce((a, i) => a + (r.g[i] || 0), 0), cut = l.filter(i => (r.g[i] || 0) < m.items[i].max); if (r.q[j] !== null && Math.abs(g - r.q[j]) > .001) out.n.push({ q: j, k: 'sum', d: g - r.q[j], t: `الدرجة المكتوبة ${num(r.q[j])} من ${num(q.max)}، ومجموع درجات الفقرات كما وضعها المصحح ${num(g)}.${cut.length ? ` الخصم في ${cut.length === 1 ? 'فقرة واحدة فقط' : 'الفقرات'}: ${cut.map(i => m.items[i].n).join('، ')}.` : ''}` }); });
   if (r.tot !== null && r.q.every(v => v !== null)) { const t = r.q.reduce((a, v) => a + v, 0); if (Math.abs(t - r.tot) > .001) out.n.push({ q: -1, k: 'sum', d: t - r.tot, t: `المجموع المكتوب ${num(r.tot)}، ومجموع درجات الأسئلة ${num(t)}.` }); }
   m.items.forEach((it, i) => {
-    const g = r.g[i] || 0, a = autoMark(it, K(i), r.a[i]);
+    const g = r.g[i] || 0, a = autoMark(it, K(i), r.a[i]), x = (r.x || []).includes(i); /* x: فقرة نالت درجة جزئية أو قرارها للمعلم */
+    if (x && a < g) return;
     if (ed(i)) { if (a === null) out.n.push({ q: it.q, k: 'judge', i, d: null, t: `تغيّر نموذج إجابة الفقرة ${it.n}. راجع إجابة الطالب: «${r.a[i]}».` }); else if (a !== g) { out.adj[it.q] += a - g; out.ch.push({ i, d: a - g }); } }
-    else if (a !== null && a !== g) out.n.push({ q: it.q, k: 'key', i, d: a - g, t: `الفقرة ${it.n}: إجابة الطالب «${ansText(it, r.a[i])}»، والنموذج «${K(i).map(x => ansText(it, x)).join(' أو ')}». وضع المصحح ${num(g)}، والصحيح ${num(a)}.` });
+    else if (!x && a !== null && a !== g) out.n.push({ q: it.q, k: 'key', i, d: a - g, t: `الفقرة ${it.n}: إجابة الطالب «${ansText(it, r.a[i])}»، والنموذج «${K(i).map(x => ansText(it, x)).join(' أو ')}». وضع المصحح ${num(g)}، والصحيح ${num(a)}.` });
   });
   out.n.push(...(r.n || []).filter(n => n.i === undefined || !ed(n.i))); return out;
 }
