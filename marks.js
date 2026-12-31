@@ -87,7 +87,7 @@ function markExam(e) {
   const t = stats(e), v = V.mk.v || 'list';
   const head = wrapHead(exName(e), t ? `${t.l.length} ورقة، الدرجة من ${num(t.m.max)}${e.teacher ? `، المعلم ${h(e.teacher)}` : ''}` : '', `${mbtn({}, 'كل المواد', 'btn line')}${t && t.m.key ? mbtn({ id: e.id, seat: 'key' }, 'نموذج الإجابة', 'btn line') : ''}${PR()}`);
   if (!t) return `${head}<p class="quiet">${MK[e.id] === 'none' ? 'لم تُراجع أوراق هذه المادة بعد.' : 'جارٍ فتح الأرشيف…'}</p>`;
-  return `${head}${trialBar(e)}<div class="sess nopr" role="group" aria-label="عرض المادة">${[['list', 'الطلاب', t.l.length], ['notes', 'ملاحظات التصحيح', t.notes.length], ['rep', 'تقرير الأخطاء', t.wait ? `${t.wait} بلا قرار` : 'مكتمل'], ['stat', 'تحليل الدرجات', `${num(t.avg)} متوسط`]].map(([k, n, c]) => `<button data-a="mk" data-id="${h(e.id)}" data-v="${k}" aria-pressed="${k === v}"><b>${n}</b><small>${c}</small></button>`).join('')}</div>${{ list: mList, notes: mNotes, rep: mReport, stat: mStat }[v](e, t)}`;
+  return `${head}${trialBar(e)}<div class="sess nopr" role="group" aria-label="عرض المادة">${[['list', 'الطلاب', t.l.length], ['notes', 'ملاحظات التصحيح', t.notes.length], ['rep', 'تقرير الأخطاء', t.wait ? `${t.wait} بلا قرار` : 'مكتمل'], ['sum', 'تقرير التجميعات', (n => n ? count(n, 'خطأ واحد', 'خطآن', 'أخطاء', 'خطأ') : 'سليم')(tally(e, t).filter(x => x.bad).length)], ['stat', 'تحليل الدرجات', `${num(t.avg)} متوسط`]].map(([k, n, c]) => `<button data-a="mk" data-id="${h(e.id)}" data-v="${k}" aria-pressed="${k === v}"><b>${n}</b><small>${c}</small></button>`).join('')}</div>${{ list: mList, notes: mNotes, rep: mReport, sum: mSum, stat: mStat }[v](e, t)}`;
 }
 function mList(e, t) {
   const a = absOf(e);
@@ -117,6 +117,21 @@ function mReport(e, t) {
   return `<h3 class="mrt">تقرير أخطاء التصحيح</h3><p class="mline">روجعت ${count(t.l.length, 'ورقة واحدة', 'ورقتان', 'أوراق', 'ورقة')}. الملاحظات ${n.length}${t.wait ? `، منها ${t.wait} بلا قرار` : '، وكلها عليها قرار'}. ${ch.length ? `تغيرت درجة ${count(ch.length, 'طالب واحد', 'طالبين', 'طلاب', 'طالبًا')}.` : 'لم تتغير أي درجة حتى الآن.'}</p>
   ${n.length ? repTable(e, n) : '<p class="dok">لا أخطاء في تصحيح هذه المادة.</p>'}
   ${ch.length ? `<h3>درجات تغيرت بعد المراجعة</h3><table class="mt"><thead><tr><th>الطالب</th><th>درجة المصحح</th><th>بعد المراجعة</th></tr></thead><tbody>${ch.map(x => `<tr><td><b>${h(x.p ? x.p.n : x.s)}</b></td><td>${num(x.was)}</td><td><b class="chg">${num(x.now)}</b></td></tr>`).join('')}</tbody></table>` : ''}${editList(e, t.m)}${knOf(e).length ? knBox(e, false) : ''}${SIGN}`;
+}
+/* تقرير التجميعات: جمع الفقرات داخل كل سؤال، ثم جمع الأسئلة، ومقارنتهما بالمكتوب على الورقة */
+const tally = (e, t) => t.l.map(x => {
+  const r = x.r, q = t.m.qs.map((_, j) => t.m.items && r.g ? t.m.items.reduce((a, it, i) => a + (it.q === j ? r.g[i] || 0 : 0), 0) : r.q[j]), miss = r.tot === null || q.some(v => v === null);
+  const ne = (a, b) => a !== null && b !== null && Math.abs(a - b) > .001, sum = l => l.reduce((a, v) => a + (v || 0), 0), right = sum(q);
+  const why = [...q.map((v, j) => ne(v, r.q[j]) ? `جمع فقرات ${t.m.qs[j].n}` : '').filter(Boolean), !miss && ne(sum(r.q), r.tot) ? 'المجموع الكلي' : ''].filter(Boolean);
+  return { ...x, q, right, miss, why, bad: why.length > 0, d: miss ? null : right - r.tot };
+}).sort((a, b) => a.s < b.s ? -1 : 1);
+function mSum(e, t) {
+  const l = tally(e, t), bad = l.filter(x => x.bad), on = V.mk.so && bad.length, up = bad.filter(x => x.d > 0).length, dn = bad.filter(x => x.d < 0).length, fl = (v, n) => `<button class="mini ${!!on === !!v ? '' : 'line'}" data-a="msum" data-v="${v}" aria-pressed="${!!on === !!v}">${n}</button>`;
+  const qc = (x, j) => { const w = x.r.q[j], c = x.q[j]; return w !== null && c !== null && Math.abs(w - c) > .001 ? `<td class="tbad"><s>${num(w)}</s> <b>${num(c)}</b></td>` : `<td>${num(w)}</td>`; };
+  return `<h3 class="mrt">تقرير التجميعات</h3><p class="mline">${count(l.length, 'ورقة واحدة', 'ورقتان', 'أوراق', 'ورقة')}: التجميع صحيح في <b>${l.length - bad.length}</b>، وفيه خطأ في <b>${bad.length}</b>.${up ? ` درجات تزيد بعد التصحيح: ${up}.` : ''}${dn ? ` درجات تنقص: ${dn}.` : ''}</p>
+  ${bad.length ? `<p class="acts nopr">${fl('', 'كل الأوراق')}${fl(1, 'أخطاء التجميع فقط')}</p>` : ''}
+  <div class="mscroll"><table class="mt msum"><thead><tr><th>رقم الجلوس</th><th>الطالب</th><th>اللجنة</th>${t.m.qs.map(q => `<th>${h(q.n.replace('السؤال ', ''))}<small>من ${num(q.max)}</small></th>`).join('')}<th>المجموع المكتوب</th><th>التجميع الصحيح</th><th>الفرق</th><th>النتيجة</th></tr></thead><tbody>${(on ? bad : l).map(x => `<tr class="${x.bad ? 'tr-bad' : ''}"><td>${h(x.s)}</td><td><button class="who" data-a="mk" data-id="${h(e.id)}" data-seat="${h(x.s)}">${h(x.p ? x.p.n : x.s)}</button></td><td>${h(x.p ? x.p.h : '')}</td>${t.m.qs.map((_, j) => qc(x, j)).join('')}<td>${num(x.r.tot)}</td><td><b>${x.miss ? '' : num(x.right)}</b></td><td>${x.d ? signed(x.d) : ''}</td><td>${x.bad ? `<b class="chg">خطأ في ${x.why.join('، و')}</b>` : x.miss ? 'درجة ناقصة' : 'صحيح'}</td></tr>`).join('')}</tbody></table></div>
+  <p class="quiet">يراجع هذا التقرير الجمع فقط بالدرجات التي وضعها المصحح. لا تتغير درجة الطالب إلا بعد اعتماد الملاحظة في «ملاحظات التصحيح».</p><div class="msign"><p>جمعه: <i></i></p><p>راجعه: <i></i></p><p>دققه: <i></i></p></div>`;
 }
 /* صفحة نموذج الإجابة: التعديل يُجهَّز في V.mk.ke ولا يُحفظ إلا بزر الحفظ */
 const draftKeys = (e, m) => { const o = {}; m.items.forEach((it, i) => { const k = V.mk.ke && V.mk.ke[i] ? V.mk.ke[i] : keyEdit(e, i) ? keyEdit(e, i).k : null; if (k && !sameKey(k, it.k)) o[i] = k; }); return o; };
@@ -181,6 +196,7 @@ async function importMarks(files) {
   return n;
 }
 const MACT = {
+  msum: d => { V.mk.so = d.v; paint(); },
   mk: d => { if (d.seat === 'key' && d.v === 'edit') { V.mk.kedit = 1; V.mk.ke = {}; return paint(); } V.mk = { sec: V.sec, id: d.id || '', seat: d.seat || '', v: d.v || (d.id && V.mk.id === d.id ? V.mk.v : ''), q: V.mk.q }; paint(); if (!d.v) scrollTo({ top: Math.min(scrollY, Math.max(0, ($('.sheet') || { offsetTop: 0 }).offsetTop - 90)) }); },
   deltrial: d => { if (V.mk.del !== d.id) { V.mk.del = d.id; return paint(); } V.mk.del = ''; const e = S.exams.find(x => x.id === d.id); run(async () => { await dropTrial(e); V.mk = { sec: V.sec }; setTimeout(() => toast('حُذف النموذج التجريبي'), 50); }).then(() => paint()); },
   delpaper: d => { if (V.mk.delp !== d.s) { V.mk.delp = d.s; return paint(); } const e = S.exams.find(x => x.id === d.id); run(async () => { await dropPaper(e, d.s); V.mk = { sec: V.sec, id: mkOf(e) ? e.id : '' }; setTimeout(() => toast('حُذفت الورقة'), 50); }).then(() => paint()); },
