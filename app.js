@@ -78,7 +78,7 @@ function paint() {
   if (!S.ready) return;
   const fresh = V.fresh; V.fresh = false;
   document.body.className = [S.me ? V.sec || 'home' : 'login', V.show ? 'show' : '', PREVIEW ? 'preview' : '', fresh ? 'fresh' : ''].join(' ');
-  const keep = tokenSpots(), y = scrollY, ae = document.activeElement, fid = ae && /^(pfind|mfind|d-(notes|prevnote|visitor))$/.test(ae.id) ? ae.id : '', foc = fid ? ae.selectionStart : -1;
+  const keep = tokenSpots(), y = scrollY, ae = document.activeElement, fid = ae && /^(pfind|mfind|kn-text|d-(notes|prevnote|visitor))$/.test(ae.id) ? ae.id : '', foc = fid ? ae.selectionStart : -1;
   app.innerHTML = !S.me ? gate() : V.sec ? section() : home();
   if (S.me && V.sec) moveTokens(keep);
   if (V.sec === 'sec' || V.sec === 'mid') document.querySelectorAll('.card').forEach(c => c.classList.toggle('busy', +c.dataset.w > 0));
